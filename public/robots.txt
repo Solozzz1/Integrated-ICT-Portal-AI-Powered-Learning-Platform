@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /resources
+Allow: /news
+Allow: /forum
+Disallow: /admin
+Disallow: /api
+Disallow: /_next
+
+# Sitemap location
+# For static file, we cannot read env; ensure NEXT_PUBLIC_BASE_URL is set so sitemap.ts emits correct links.
+Sitemap: http://localhost:3001/sitemap.xml
