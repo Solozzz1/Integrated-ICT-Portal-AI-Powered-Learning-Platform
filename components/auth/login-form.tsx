@@ -3,6 +3,7 @@
 import type React from "react"
 
 import { useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -22,19 +23,55 @@ export function LoginForm({ onLogin, onShowRegister, onShowPasswordReset }: Logi
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({})
+  const searchParams = useSearchParams()
+
+  const authError = searchParams?.get("error")
+  // Prefer server-provided auth error if present
+  const displayError = error || (authError ? decodeURIComponent(authError) : "")
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
     setError("")
+    setFieldErrors({})
+
+    const errs: { email?: string; password?: string } = {}
+
+    // Email validation
+    if (!email || !email.trim()) {
+      errs.email = "Email is required"
+    } else {
+      const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+      if (!emailRe.test(email.trim())) {
+        errs.email = "Enter a valid email address"
+      } else if (email.length > 255) {
+        errs.email = "Email is too long"
+      }
+    }
+
+    // Password validation
+    if (!password || password.length === 0) {
+      errs.password = "Password is required"
+    } else if (password.length < 6) {
+      errs.password = "Password must be at least 6 characters"
+    } else if (password.length > 100) {
+      errs.password = "Password is too long"
+    }
+
+    if (Object.keys(errs).length) {
+      setFieldErrors(errs)
+      setIsLoading(false)
+      return
+    }
 
     try {
       const success = await onLogin(email, password)
       if (!success) {
         setError("Invalid email or password")
       }
-    } catch (err) {
-      setError("An error occurred during login")
+    } catch (err: any) {
+      setError(err?.message || "An error occurred during login")
     } finally {
       setIsLoading(false)
     }
@@ -44,11 +81,18 @@ export function LoginForm({ onLogin, onShowRegister, onShowPasswordReset }: Logi
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
-              <Network className="h-6 w-6 text-primary-foreground" />
+          <div className="flex flex-col items-center gap-3 mb-4">
+            <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-white shadow-sm border">
+              <img
+                src="/zimbabwe-coat-of-arms.jpg"
+                alt="Zimbabwe Coat of Arms"
+                className="h-12 w-12 object-contain"
+              />
             </div>
-            <h1 className="text-2xl font-bold">ICT Portal</h1>
+            <div className="text-center">
+              <h1 className="text-2xl font-bold text-foreground">Zimbabwe ICT Portal</h1>
+              <p className="text-sm text-muted-foreground">Digital Learning & Innovation Hub</p>
+            </div>
           </div>
           <CardTitle>Welcome Back</CardTitle>
           <CardDescription>Sign in to access the Zimbabwe ICT Portal</CardDescription>
@@ -65,6 +109,7 @@ export function LoginForm({ onLogin, onShowRegister, onShowPasswordReset }: Logi
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
+              {fieldErrors.email && (<p className="text-xs text-red-600">{fieldErrors.email}</p>)}
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
@@ -77,6 +122,7 @@ export function LoginForm({ onLogin, onShowRegister, onShowPasswordReset }: Logi
                   onChange={(e) => setPassword(e.target.value)}
                   required
                 />
+                {fieldErrors.password && (<p className="mt-1 text-xs text-red-600">{fieldErrors.password}</p>)}
                 <Button
                   type="button"
                   variant="ghost"
@@ -88,9 +134,9 @@ export function LoginForm({ onLogin, onShowRegister, onShowPasswordReset }: Logi
                 </Button>
               </div>
             </div>
-            {error && (
+            {displayError && (
               <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription>{displayError}</AlertDescription>
               </Alert>
             )}
 

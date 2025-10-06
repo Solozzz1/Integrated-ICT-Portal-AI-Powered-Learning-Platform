@@ -4,6 +4,7 @@ import { Component, type ReactNode } from "react"
 import { AlertTriangle, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import * as Sentry from "@sentry/nextjs"
 
 interface Props {
   children: ReactNode
@@ -26,7 +27,19 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: any) {
-    console.error("[v0] Error caught by boundary:", error, errorInfo)
+    console.error("[ICT Portal] Error caught by boundary:", error, errorInfo)
+
+    // Send error to Sentry
+    Sentry.captureException(error, {
+      contexts: {
+        react: {
+          componentStack: errorInfo.componentStack,
+        },
+      },
+      tags: {
+        errorBoundary: true,
+      },
+    })
   }
 
   render() {

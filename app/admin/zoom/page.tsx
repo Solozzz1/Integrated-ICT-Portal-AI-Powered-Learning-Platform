@@ -41,6 +41,7 @@ export default function ZoomManagementPage() {
     startTime: "",
     duration: 60,
   })
+  const [meetingErrors, setMeetingErrors] = useState<{ topic?: string; startTime?: string; duration?: string }>({})
 
   useEffect(() => {
     if (!isLoading && (!user || user.role !== "admin")) {
@@ -78,8 +79,26 @@ export default function ZoomManagementPage() {
   }
 
   const createMeeting = async () => {
-    if (!newMeeting.topic || !newMeeting.startTime) {
-      toast.error("Please fill in all required fields")
+    setMeetingErrors({})
+
+    const errors: { topic?: string; startTime?: string; duration?: string } = {}
+    if (!newMeeting.topic.trim() || newMeeting.topic.trim().length < 5) {
+      errors.topic = "Topic must be at least 5 characters"
+    }
+    if (!newMeeting.startTime) {
+      errors.startTime = "Please select a start date and time"
+    } else {
+      const startDate = new Date(newMeeting.startTime)
+      const now = new Date()
+      if (startDate <= now) {
+        errors.startTime = "Start time must be in the future"
+      }
+    }
+    if (newMeeting.duration < 15 || newMeeting.duration > 480) {
+      errors.duration = "Duration must be between 15 and 480 minutes"
+    }
+    if (Object.keys(errors).length > 0) {
+      setMeetingErrors(errors)
       return
     }
 
@@ -140,9 +159,18 @@ export default function ZoomManagementPage() {
             <Button variant="ghost" onClick={() => router.push("/admin")}>
               ← Back to Admin
             </Button>
-            <div>
-              <h1 className="text-xl font-bold text-foreground">Zoom Meeting Management</h1>
-              <p className="text-xs text-muted-foreground">Create and manage virtual learning sessions</p>
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white shadow-sm border">
+                <img
+                  src="/zimbabwe-coat-of-arms.jpg"
+                  alt="Zimbabwe Coat of Arms"
+                  className="h-8 w-8 object-contain"
+                />
+              </div>
+              <div>
+                <h1 className="text-xl font-bold text-foreground">Zoom Meeting Management</h1>
+                <p className="text-xs text-muted-foreground">Create and manage virtual learning sessions</p>
+              </div>
             </div>
           </div>
           <Dialog>
@@ -166,6 +194,7 @@ export default function ZoomManagementPage() {
                     value={newMeeting.topic}
                     onChange={(e) => setNewMeeting((prev) => ({ ...prev, topic: e.target.value }))}
                   />
+                  {meetingErrors.topic && <p className="text-xs text-red-600 mt-1">{meetingErrors.topic}</p>}
                 </div>
                 <div>
                   <Label htmlFor="description">Description</Label>
@@ -185,6 +214,7 @@ export default function ZoomManagementPage() {
                       value={newMeeting.startTime}
                       onChange={(e) => setNewMeeting((prev) => ({ ...prev, startTime: e.target.value }))}
                     />
+                    {meetingErrors.startTime && <p className="text-xs text-red-600 mt-1">{meetingErrors.startTime}</p>}
                   </div>
                   <div>
                     <Label htmlFor="duration">Duration (minutes)</Label>
@@ -198,6 +228,7 @@ export default function ZoomManagementPage() {
                         setNewMeeting((prev) => ({ ...prev, duration: Number.parseInt(e.target.value) }))
                       }
                     />
+                    {meetingErrors.duration && <p className="text-xs text-red-600 mt-1">{meetingErrors.duration}</p>}
                   </div>
                 </div>
                 <Button onClick={createMeeting} disabled={isCreating} className="w-full">
@@ -270,7 +301,7 @@ export default function ZoomManagementPage() {
               </CardContent>
             </Card>
           ) : (
-            meetings.map((meeting) => (
+            meetings.map((meeting, idx) => (
               <Card key={meeting.meetingId}>
                 <CardHeader>
                   <div className="flex items-start justify-between">
@@ -312,6 +343,37 @@ export default function ZoomManagementPage() {
                       <Button size="sm" onClick={() => window.open(meeting.startUrl, "_blank")}>
                         <Video className="mr-2 h-4 w-4" />
                         Start as Host
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={async () => {
+                          const newTime = prompt('Reschedule to (YYYY-MM-DDTHH:mm):', meeting.startTime)
+                          if (!newTime) return
+                          try {
+                            const res = await fetch(`/api/zoom/meetings/${meeting.meetingId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scheduledFor: newTime }) })
+                            if (!res.ok) throw new Error()
+                            setMeetings((prev) => prev.map((m) => m.meetingId === meeting.meetingId ? { ...m, startTime: newTime } : m))
+                            toast.success('Meeting rescheduled')
+                          } catch { toast.error('Failed to reschedule') }
+                        }}
+                      >
+                        Reschedule
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={async () => {
+                          if (!confirm('Cancel this meeting?')) return
+                          try {
+                            const res = await fetch(`/api/zoom/meetings/${meeting.meetingId}`, { method: 'DELETE' })
+                            if (!res.ok) throw new Error()
+                            setMeetings((prev) => prev.filter((m) => m.meetingId !== meeting.meetingId))
+                            toast.success('Meeting canceled')
+                          } catch { toast.error('Failed to cancel') }
+                        }}
+                      >
+                        Cancel
                       </Button>
                     </div>
                   </div>

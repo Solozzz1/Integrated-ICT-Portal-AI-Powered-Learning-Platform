@@ -11,33 +11,33 @@
   --card-foreground: #475569;
   --popover: #ecfeff;
   --popover-foreground: #475569;
-  --primary: #164e63;
+  --primary: #1e3a8a;
   --primary-foreground: #ffffff;
-  --secondary: #10b981;
+  --secondary: #0ea5e9;
   --secondary-foreground: #ffffff;
   --muted: #ecfeff;
   --muted-foreground: #475569;
-  --accent: #10b981;
+  --accent: #7c3aed;
   --accent-foreground: #ffffff;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   --border: #d1d5db;
   --input: #f1f5f9;
-  --ring: #10b981;
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
+  --ring: #60a5fa;
+  --chart-1: oklch(0.68 0.2 264);
+  --chart-2: oklch(0.72 0.16 210);
+  --chart-3: oklch(0.62 0.17 300);
+  --chart-4: oklch(0.78 0.19 140);
+  --chart-5: oklch(0.75 0.18 20);
   --radius: 0.5rem;
   --sidebar: #ecfeff;
   --sidebar-foreground: #475569;
-  --sidebar-primary: #164e63;
+  --sidebar-primary: #1e3a8a;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #10b981;
+  --sidebar-accent: #7c3aed;
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: #d1d5db;
-  --sidebar-ring: #10b981;
+  --sidebar-ring: #60a5fa;
 }
 
 .dark {
@@ -120,7 +120,34 @@
   * {
     @apply border-border outline-ring/50;
   }
+
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+/* Modern UI utilities (additive) */
+@layer utilities {
+  .ui-gradient-primary {
+    background-image: linear-gradient(135deg, color-mix(in oklab, var(--primary) 85%, #ffffff 0%), color-mix(in oklab, var(--secondary) 85%, #ffffff 0%));
+  }
+
+  .ui-gradient-accent {
+    background-image: linear-gradient(135deg, color-mix(in oklab, var(--accent) 85%, #ffffff 0%), color-mix(in oklab, var(--secondary) 70%, #ffffff 0%));
+  }
+
+  .ui-glass {
+    backdrop-filter: blur(10px);
+    background-color: color-mix(in oklab, var(--background) 70%, transparent);
+    border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  }
+
+  .ui-shadow-elevated {
+    box-shadow: 0 10px 25px -10px color-mix(in oklab, var(--ring) 35%, transparent), 0 2px 6px -2px rgb(0 0 0 / 0.1);
+  }
+
+  .ui-container {
+    width: min(1200px, 92%);
+    margin-inline: auto;
   }
 }

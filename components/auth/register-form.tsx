@@ -37,20 +37,58 @@ export function RegisterForm({ onRegister, onBackToLogin }: RegisterFormProps) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [message, setMessage] = useState({ type: "", text: "" })
+  const [errors, setErrors] = useState<{ name?: string; email?: string; role?: string; password?: string; confirmPassword?: string }>({})
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
     setMessage({ type: "", text: "" })
+    setErrors({})
 
-    if (formData.password !== formData.confirmPassword) {
-      setMessage({ type: "error", text: "Passwords do not match" })
-      setIsLoading(false)
-      return
+    const validationErrors: typeof errors = {}
+
+    // Name validation
+    if (!formData.name.trim() || formData.name.trim().length < 2) {
+      validationErrors.name = "Name must be at least 2 characters"
+    } else if (formData.name.length > 100) {
+      validationErrors.name = "Name is too long (max 100 characters)"
+    } else if (!/^[a-zA-Z\s'-]+$/.test(formData.name)) {
+      validationErrors.name = "Name can only contain letters, spaces, hyphens, and apostrophes"
     }
 
-    if (formData.password.length < 6) {
-      setMessage({ type: "error", text: "Password must be at least 6 characters" })
+    // Email validation
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRe.test(formData.email.trim())) {
+      validationErrors.email = "Enter a valid email address"
+    } else if (formData.email.length > 255) {
+      validationErrors.email = "Email is too long"
+    }
+
+    // Role validation
+    if (!formData.role) {
+      validationErrors.role = "Please select a role"
+    }
+
+    // Password validation
+    if (formData.password.length < 8) {
+      validationErrors.password = "Password must be at least 8 characters"
+    } else if (formData.password.length > 100) {
+      validationErrors.password = "Password is too long"
+    } else if (!/[A-Z]/.test(formData.password)) {
+      validationErrors.password = "Password must contain at least one uppercase letter"
+    } else if (!/[a-z]/.test(formData.password)) {
+      validationErrors.password = "Password must contain at least one lowercase letter"
+    } else if (!/[0-9]/.test(formData.password)) {
+      validationErrors.password = "Password must contain at least one number"
+    }
+
+    // Confirm password validation
+    if (formData.password !== formData.confirmPassword) {
+      validationErrors.confirmPassword = "Passwords do not match"
+    }
+
+    if (Object.keys(validationErrors).length) {
+      setErrors(validationErrors)
       setIsLoading(false)
       return
     }
@@ -82,11 +120,18 @@ export function RegisterForm({ onRegister, onBackToLogin }: RegisterFormProps) {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
-              <Network className="h-6 w-6 text-primary-foreground" />
+          <div className="flex flex-col items-center gap-3 mb-4">
+            <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-white shadow-sm border">
+              <img
+                src="/zimbabwe-coat-of-arms.jpg"
+                alt="Zimbabwe Coat of Arms"
+                className="h-12 w-12 object-contain"
+              />
             </div>
-            <h1 className="text-2xl font-bold">ICT Portal</h1>
+            <div className="text-center">
+              <h1 className="text-2xl font-bold text-foreground">Zimbabwe ICT Portal</h1>
+              <p className="text-sm text-muted-foreground">Digital Learning & Innovation Hub</p>
+            </div>
           </div>
           <CardTitle>Create Account</CardTitle>
           <CardDescription>Join the Zimbabwe ICT Portal community</CardDescription>
@@ -103,6 +148,7 @@ export function RegisterForm({ onRegister, onBackToLogin }: RegisterFormProps) {
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 required
               />
+              {errors.name && <p className="text-xs text-red-600">{errors.name}</p>}
             </div>
 
             <div className="space-y-2">
@@ -115,6 +161,7 @@ export function RegisterForm({ onRegister, onBackToLogin }: RegisterFormProps) {
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 required
               />
+              {errors.email && <p className="text-xs text-red-600">{errors.email}</p>}
             </div>
 
             <div className="space-y-2">
@@ -131,6 +178,7 @@ export function RegisterForm({ onRegister, onBackToLogin }: RegisterFormProps) {
                   <SelectItem value="educator">Educator</SelectItem>
                 </SelectContent>
               </Select>
+              {errors.role && <p className="text-xs text-red-600">{errors.role}</p>}
             </div>
 
             <div className="space-y-2">
@@ -166,6 +214,7 @@ export function RegisterForm({ onRegister, onBackToLogin }: RegisterFormProps) {
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   required
                 />
+                {errors.password && <p className="mt-1 text-xs text-red-600">{errors.password}</p>}
                 <Button
                   type="button"
                   variant="ghost"
@@ -189,6 +238,7 @@ export function RegisterForm({ onRegister, onBackToLogin }: RegisterFormProps) {
                   onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
                   required
                 />
+                {errors.confirmPassword && <p className="mt-1 text-xs text-red-600">{errors.confirmPassword}</p>}
                 <Button
                   type="button"
                   variant="ghost"

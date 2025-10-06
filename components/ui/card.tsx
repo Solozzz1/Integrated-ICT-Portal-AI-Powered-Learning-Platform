@@ -81,6 +81,10 @@ function CardFooter({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
+/* Optional elevated style helper classes (non-destructive). Use via className.
+   Examples: <Card className="ui-shadow-elevated hover:scale-[1.01] transition-transform" />
+*/
+
 export {
   Card,
   CardHeader,

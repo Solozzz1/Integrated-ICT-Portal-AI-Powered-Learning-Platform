@@ -128,8 +128,19 @@ export default function UsersManagementPage() {
     <RoleGuard allowedRoles={["admin"]}>
       <div className="container mx-auto py-8 px-4">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold">User Management</h1>
-          <p className="text-muted-foreground">Manage system users, roles, and permissions</p>
+          <div className="flex items-center gap-3 mb-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-white shadow-sm border">
+              <img
+                src="/zimbabwe-coat-of-arms.jpg"
+                alt="Zimbabwe Coat of Arms"
+                className="h-10 w-10 object-contain"
+              />
+            </div>
+            <div>
+              <h1 className="text-3xl font-bold">User Management</h1>
+              <p className="text-muted-foreground">Manage system users, roles, and permissions</p>
+            </div>
+          </div>
         </div>
 
         {message.text && (

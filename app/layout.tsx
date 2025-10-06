@@ -2,10 +2,18 @@ import type React from "react"
 import type { Metadata } from "next"
 import { Inter, JetBrains_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
-import { Suspense } from "react"
-import { AuthProvider } from "@/components/auth/auth-provider"
-import { ErrorBoundary } from "@/components/error-boundary"
+import { AppProviders } from "@/components/app-providers"
 import "./globals.css"
+
+// Helper function to safely create URL
+function createSafeURL(url: string): URL {
+  try {
+    return new URL(url)
+  } catch (error) {
+    console.warn(`Invalid URL provided: ${url}, falling back to localhost:3000`)
+    return new URL("http://localhost:3000")
+  }
+}
 
 const inter = Inter({
   subsets: ["latin"],
@@ -40,12 +48,12 @@ export const metadata: Metadata = {
     address: false,
     telephone: false,
   },
-  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3001"),
+  metadataBase: createSafeURL(process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"),
   openGraph: {
     title: "Zimbabwe ICT Portal - Digital Learning & Innovation Hub",
     description:
       "Comprehensive ICT portal for Zimbabwe's digital transformation, education, and innovation initiatives",
-    url: process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3001",
+    url: process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000",
     siteName: "Zimbabwe ICT Portal",
     locale: "en_US",
     type: "website",
@@ -78,19 +86,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`font-sans ${inter.variable} ${jetbrainsMono.variable}`}>
-        <ErrorBoundary>
-          <AuthProvider>
-            <Suspense
-              fallback={
-                <div className="min-h-screen flex items-center justify-center">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-cyan-600"></div>
-                </div>
-              }
-            >
-              {children}
-            </Suspense>
-          </AuthProvider>
-        </ErrorBoundary>
+        <AppProviders>
+          {children}
+        </AppProviders>
         <Analytics />
       </body>
     </html>

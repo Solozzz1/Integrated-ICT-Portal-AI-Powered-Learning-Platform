@@ -19,11 +19,20 @@ export function PasswordResetForm({ onResetPassword, onBackToLogin }: PasswordRe
   const [email, setEmail] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [message, setMessage] = useState({ type: "", text: "" })
+  const [error, setError] = useState<string>("")
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
     setMessage({ type: "", text: "" })
+    setError("")
+
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRe.test(email.trim())) {
+      setError("Enter a valid email")
+      setIsLoading(false)
+      return
+    }
 
     try {
       const result = await onResetPassword(email)
@@ -42,11 +51,18 @@ export function PasswordResetForm({ onResetPassword, onBackToLogin }: PasswordRe
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
-              <Network className="h-6 w-6 text-primary-foreground" />
+          <div className="flex flex-col items-center gap-3 mb-4">
+            <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-white shadow-sm border">
+              <img
+                src="/zimbabwe-coat-of-arms.jpg"
+                alt="Zimbabwe Coat of Arms"
+                className="h-12 w-12 object-contain"
+              />
             </div>
-            <h1 className="text-2xl font-bold">ICT Portal</h1>
+            <div className="text-center">
+              <h1 className="text-2xl font-bold text-foreground">Zimbabwe ICT Portal</h1>
+              <p className="text-sm text-muted-foreground">Digital Learning & Innovation Hub</p>
+            </div>
           </div>
           <CardTitle>Reset Password</CardTitle>
           <CardDescription>Enter your email to reset your password</CardDescription>
@@ -66,6 +82,7 @@ export function PasswordResetForm({ onResetPassword, onBackToLogin }: PasswordRe
                   className="pl-10"
                   required
                 />
+                {error && (<p className="mt-1 text-xs text-red-600">{error}</p>)}
               </div>
             </div>
 

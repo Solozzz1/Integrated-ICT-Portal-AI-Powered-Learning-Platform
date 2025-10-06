@@ -47,9 +47,9 @@ export default function ProfilePage() {
     setProfileData({
       name: user.name || "",
       email: user.email || "",
-      phone: user.phone || "",
-      department: user.department || "",
-      bio: user.bio || "",
+      phone: "",
+      department: "",
+      bio: "",
     })
   }, [user, router])
 
@@ -125,8 +125,19 @@ export default function ProfilePage() {
     <div className="container mx-auto py-8 px-4">
       <div className="max-w-4xl mx-auto">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold">My Profile</h1>
-          <p className="text-muted-foreground">Manage your account settings and preferences</p>
+          <div className="flex items-center gap-3 mb-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-white shadow-sm border">
+              <img
+                src="/zimbabwe-coat-of-arms.jpg"
+                alt="Zimbabwe Coat of Arms"
+                className="h-10 w-10 object-contain"
+              />
+            </div>
+            <div>
+              <h1 className="text-3xl font-bold">My Profile</h1>
+              <p className="text-muted-foreground">Manage your account settings and preferences</p>
+            </div>
+          </div>
         </div>
 
         <div className="grid gap-6 md:grid-cols-3">
@@ -134,13 +145,13 @@ export default function ProfilePage() {
           <Card className="md:col-span-1">
             <CardHeader className="text-center">
               <Avatar className="w-24 h-24 mx-auto mb-4">
-                <AvatarImage src={user.avatar || "/placeholder.svg"} />
+                <AvatarImage src="/placeholder.svg" />
                 <AvatarFallback className="text-2xl">
                   {user.name
-                    .split(" ")
+                    ?.split(" ")
                     .map((n) => n[0])
                     .join("")
-                    .toUpperCase()}
+                    .toUpperCase() || "U"}
                 </AvatarFallback>
               </Avatar>
               <CardTitle>{user.name}</CardTitle>
@@ -153,11 +164,11 @@ export default function ProfilePage() {
             <CardContent className="space-y-4">
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Building className="w-4 h-4" />
-                {user.department || "No department"}
+                No department
               </div>
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Phone className="w-4 h-4" />
-                {user.phone || "No phone"}
+                No phone
               </div>
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Calendar className="w-4 h-4" />

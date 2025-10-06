@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
+import { getToken } from "next-auth/jwt"
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   const protectedRoutes = ["/", "/admin", "/resources", "/forum", "/ai-assistant", "/news", "/profile"]
@@ -10,23 +11,52 @@ export function middleware(request: NextRequest) {
   )
 
   // Allow login page and public assets
-  if (pathname === "/login" || pathname.startsWith("/api") || pathname.startsWith("/_next")) {
+  if (
+    pathname === "/login" ||
+    pathname.startsWith("/api") ||
+    pathname.startsWith("/_next") ||
+    pathname.startsWith("/public")
+  ) {
     return NextResponse.next()
   }
 
-  // Check for authentication token
-  const authToken = request.cookies.get("auth-token")
+  // Prefer NextAuth JWT session
+  let roleFromSession: string | null = null
+  let userIdFromSession: string | null = null
+  try {
+    const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET })
+    if (token) {
+      roleFromSession = (token.role as string) || null
+      userIdFromSession = (token.sub as string) || null
+    }
+  } catch {
+    // ignore
+  }
 
-  if (isProtectedRoute && !authToken) {
+  // Legacy cookie fallback
+  const authToken = request.cookies.get("auth-token")
+  const legacyRole = request.cookies.get("user-role")?.value
+
+  const isAuthenticated = Boolean(roleFromSession || authToken)
+
+  if (isProtectedRoute && !isAuthenticated) {
     return NextResponse.redirect(new URL("/login", request.url))
   }
 
   // Admin-only routes
   if (pathname.startsWith("/admin")) {
-    const userRole = request.cookies.get("user-role")?.value
-    if (userRole !== "admin") {
+    const normalizedRole = (roleFromSession || legacyRole || "").toString().toUpperCase()
+    if (normalizedRole !== "ADMIN") {
       return NextResponse.redirect(new URL("/", request.url))
     }
+  }
+
+  // Attach user context headers for downstream (optional, non-breaking)
+  const response = NextResponse.next()
+  if (userIdFromSession) {
+    response.headers.set("x-user-id", userIdFromSession)
+    if (roleFromSession) response.headers.set("x-user-role", roleFromSession)
+    return response
   }
 
   return NextResponse.next()

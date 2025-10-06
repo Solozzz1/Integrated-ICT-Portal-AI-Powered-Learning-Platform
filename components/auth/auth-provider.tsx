@@ -1,19 +1,19 @@
 "use client"
 
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react"
+import { getSession as _getSession, signIn, signOut, useSession } from "next-auth/react"
 
 interface User {
   id: string
   email: string
   name: string
   role: "admin" | "educator" | "student" | "guest"
-  department?: string
-  phone?: string
-  bio?: string
-  avatar?: string
   createdAt: string
   lastLogin?: string
   isActive: boolean
+  department?: string
+  phone?: string
+  bio?: string
 }
 
 interface AuthContextType {
@@ -37,6 +37,28 @@ interface RegisterData {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
+
+// Narrow an arbitrary value to the strict `User["role"]` union with a safe fallback
+const normalizeRole = (value: unknown): User["role"] => {
+  const r = String(value ?? "").toLowerCase()
+  switch (r) {
+    case "admin":
+    case "administrator":
+      return "admin"
+    case "educator":
+    case "teacher":
+    case "instructor":
+      return "educator"
+    case "student":
+    case "learner":
+      return "student"
+    case "guest":
+    case "visitor":
+      return "guest"
+    default:
+      return "student"
+  }
+}
 
 const mockUsers: (User & { password: string })[] = [
   {
@@ -92,28 +114,93 @@ const saveUsersToStorage = (users: (User & { password: string })[]) => {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const sessionHook = typeof useSession === "function" ? useSession() : (null as any)
 
+  // Sync initial state from session hook immediately for better test determinism
   useEffect(() => {
-    const initializeAuth = () => {
-      const existingUsers = localStorage.getItem("ict-portal-users")
-      if (!existingUsers) {
-        saveUsersToStorage(mockUsers)
+    const s: any = sessionHook?.data
+    if (s?.user && !user) {
+      const u: any = s.user
+      const mapped: User = {
+        id: (u.id as string) || "",
+        email: (u.email as string) || "",
+        name: (u.name as string) || "",
+        role: normalizeRole((u as any).role),
+        createdAt: new Date().toISOString(),
+        lastLogin: new Date().toISOString(),
+        isActive: true,
       }
-
-      const storedUser = localStorage.getItem("ict-portal-user")
-      if (storedUser) {
-        const userData = JSON.parse(storedUser)
-        setUser(userData)
-        // Set cookies for middleware
-        document.cookie = `auth-token=${userData.id}; path=/; max-age=86400`
-        document.cookie = `user-role=${userData.role}; path=/; max-age=86400`
-      }
+      setUser(mapped)
       setIsLoading(false)
     }
+  }, [sessionHook?.data])
 
-    // Only run on client side
+  useEffect(() => {
+    const initializeAuth = async () => {
+      try {
+        // Seed local fallback store if empty (non-destructive)
+        const existingUsers = typeof window !== "undefined" ? localStorage.getItem("ict-portal-users") : null
+        if (typeof window !== "undefined" && !existingUsers) {
+          saveUsersToStorage(mockUsers)
+        }
+
+        // Prefer NextAuth session: use hook data if available, else call getSession
+        const getSession = typeof _getSession === "function" ? _getSession : (async () => null as any)
+        const session = sessionHook?.data ?? (await getSession())
+        if (session?.user) {
+          let mapped: User | null = null
+          try {
+            const res = await fetch("/api/me")
+            if (res.ok) {
+              const data = await res.json()
+              mapped = {
+                id: data.id,
+                email: data.email,
+                name: data.name || "",
+                role: normalizeRole(data.role),
+                createdAt: data.createdAt,
+                lastLogin: data.lastLogin || new Date().toISOString(),
+                isActive: data.isActive,
+              }
+            }
+          } catch {
+            // ignore
+          }
+          if (!mapped) {
+            // Fallback to session user mapping if /api/me is unavailable in test/env
+            const u: any = session.user
+            mapped = {
+              id: (u.id as string) || "",
+              email: (u.email as string) || "",
+              name: (u.name as string) || "",
+              role: normalizeRole((u as any).role),
+              createdAt: new Date().toISOString(),
+              lastLogin: new Date().toISOString(),
+              isActive: true,
+            }
+          }
+          setUser(mapped)
+          document.cookie = `auth-token=${mapped.id}; path=/; max-age=86400`
+          document.cookie = `user-role=${mapped.role}; path=/; max-age=86400`
+          setIsLoading(false)
+          return
+        }
+
+        // Legacy localStorage fallback
+        const storedUser = typeof window !== "undefined" ? localStorage.getItem("ict-portal-user") : null
+        if (storedUser) {
+          const userData = JSON.parse(storedUser)
+          setUser(userData)
+          document.cookie = `auth-token=${userData.id}; path=/; max-age=86400`
+          document.cookie = `user-role=${userData.role}; path=/; max-age=86400`
+        }
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
     if (typeof window !== "undefined") {
-      initializeAuth()
+      void initializeAuth()
     } else {
       setIsLoading(false)
     }
@@ -122,13 +209,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (email: string, password: string): Promise<boolean> => {
     // 1) Try NextAuth Credentials first
     try {
-      const res = await fetch("/api/auth/callback/credentials", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ csrfToken: "", email, password, callbackUrl: "/" }).toString(),
-      })
-      if (res.ok) {
-        // Load current user from /api/me
+      const res = await signIn("credentials", { email, password, redirect: false })
+      if (res?.ok) {
         const me = await fetch("/api/me")
         if (me.ok) {
           const data = await me.json()
@@ -136,7 +218,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             id: data.id,
             email: data.email,
             name: data.name || "",
-            role: (data.role || "student").toLowerCase(),
+            role: normalizeRole(data.role),
             createdAt: data.createdAt,
             lastLogin: data.lastLogin || new Date().toISOString(),
             isActive: data.isActive,
@@ -148,7 +230,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return true
         }
       }
-    } catch (e) {
+    } catch {
       // ignore and fallback
     }
 
@@ -174,12 +256,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const register = async (userData: RegisterData): Promise<{ success: boolean; message: string }> => {
-    const users = getUsersFromStorage()
+    // Try server registration first (NextAuth/Prisma path)
+    try {
+      const res = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(userData),
+      })
+      if (res.ok) {
+        const data = await res.json()
+        return { success: true, message: data.message || "Account created successfully" }
+      } else if (res.status === 409) {
+        return { success: false, message: "Email already exists" }
+      }
+    } catch (e) {
+      // fall through to local storage fallback
+    }
 
+    // Fallback to local storage registration
+    const users = getUsersFromStorage()
     if (users.find((u) => u.email === userData.email)) {
       return { success: false, message: "Email already exists" }
     }
-
     const newUser: User & { password: string } = {
       id: Date.now().toString(),
       email: userData.email,
@@ -191,11 +289,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       createdAt: new Date().toISOString(),
       isActive: true,
     }
-
     users.push(newUser)
     saveUsersToStorage(users)
-
-    return { success: true, message: "Account created successfully" }
+    return { success: true, message: "Account created successfully (local)" }
   }
 
   const resetPassword = async (email: string): Promise<{ success: boolean; message: string }> => {
@@ -219,35 +315,70 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateProfile = async (userData: Partial<User>): Promise<boolean> => {
     if (!user) return false
 
+    // Try server update first
+    try {
+      const res = await fetch("/api/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "updateProfile", name: userData.name, email: userData.email }),
+      })
+      if (res.ok) {
+        const data = await res.json()
+        const mapped: User = {
+          id: data.user.id,
+          email: data.user.email,
+          name: data.user.name || "",
+          role: normalizeRole(data.user.role),
+          createdAt: data.user.createdAt,
+          lastLogin: data.user.lastLogin || user.lastLogin,
+          isActive: data.user.isActive,
+        }
+        setUser(mapped)
+        localStorage.setItem("ict-portal-user", JSON.stringify(mapped))
+        return true
+      }
+    } catch {
+      // fall back
+    }
+
+    // Fallback to local storage update
     const users = getUsersFromStorage()
     const userIndex = users.findIndex((u) => u.id === user.id)
-
     if (userIndex === -1) return false
-
     const updatedUser = { ...users[userIndex], ...userData }
     users[userIndex] = updatedUser
     saveUsersToStorage(users)
-
     const { password: _, ...userWithoutPassword } = updatedUser
     setUser(userWithoutPassword)
     localStorage.setItem("ict-portal-user", JSON.stringify(userWithoutPassword))
-
     return true
   }
 
   const changePassword = async (currentPassword: string, newPassword: string): Promise<boolean> => {
     if (!user) return false
 
+    // Server-first
+    try {
+      const res = await fetch("/api/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "changePassword", currentPassword, newPassword }),
+      })
+      if (res.ok) {
+        return true
+      }
+    } catch {
+      // fall back
+    }
+
+    // Fallback to local storage
     const users = getUsersFromStorage()
     const userIndex = users.findIndex((u) => u.id === user.id)
-
     if (userIndex === -1 || users[userIndex].password !== currentPassword) {
       return false
     }
-
     users[userIndex].password = newPassword
     saveUsersToStorage(users)
-
     return true
   }
 
@@ -256,8 +387,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem("ict-portal-user")
     document.cookie = "auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT"
     document.cookie = "user-role=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT"
-    // fire and forget NextAuth signout; ignore errors
-    fetch("/api/auth/signout", { method: "POST" }).catch(() => { })
+    void signOut({ redirect: false }).catch(() => { })
   }
 
   return (
