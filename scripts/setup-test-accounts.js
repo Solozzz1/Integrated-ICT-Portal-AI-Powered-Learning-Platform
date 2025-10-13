@@ -8,17 +8,17 @@ async function createTestAccounts() {
     console.log('=' * 60)
 
     try {
-        // Hash passwords
-        const adminPassword = await bcrypt.hash('Admin123!@#', 10)
-        const educatorPassword = await bcrypt.hash('Educator123!@#', 10)
-        const studentPassword = await bcrypt.hash('Student123!@#', 10)
+        // Hash passwords (matching seed.cjs for consistency)
+        const adminPassword = await bcrypt.hash('admin123', 10)
+        const educatorPassword = await bcrypt.hash('educator123', 10)
+        const studentPassword = await bcrypt.hash('student123', 10)
 
-        // Create Admin User
+        // Create Admin User (matching seed.cjs)
         const admin = await prisma.user.upsert({
-            where: { email: 'admin@ictportal.co.zw' },
+            where: { email: 'admin@ict.gov.zw' },
             update: {},
             create: {
-                email: 'admin@ictportal.co.zw',
+                email: 'admin@ict.gov.zw',
                 name: 'System Administrator',
                 passwordHash: adminPassword,
                 role: 'ADMIN',
@@ -28,108 +28,61 @@ async function createTestAccounts() {
         })
         console.log('✅ Admin user created:', admin.email)
 
-        // Create Educator Users
-        const educators = [
-            {
-                email: 'john.mukamuri@ictportal.co.zw',
-                name: 'John Mukamuri',
+        // Create Educator User (matching seed.cjs)
+        const educator = await prisma.user.upsert({
+            where: { email: 'educator@ict.gov.zw' },
+            update: {},
+            create: {
+                email: 'educator@ict.gov.zw',
+                name: 'John Educator',
+                passwordHash: educatorPassword,
+                role: 'EDUCATOR',
+                isActive: true,
+                lastLogin: new Date(),
             },
-            {
-                email: 'sarah.mutasa@ictportal.co.zw',
-                name: 'Sarah Mutasa',
-            },
-            {
-                email: 'tendai.chigwada@ictportal.co.zw',
-                name: 'Tendai Chigwada',
-            },
-        ]
+        })
+        console.log('✅ Educator created:', educator.email)
 
-        for (const educatorData of educators) {
-            const educator = await prisma.user.upsert({
-                where: { email: educatorData.email },
-                update: {},
-                create: {
-                    ...educatorData,
-                    passwordHash: educatorPassword,
-                    role: 'EDUCATOR',
-                    isActive: true,
-                    lastLogin: new Date(),
-                },
-            })
-            console.log('✅ Educator created:', educator.email)
-        }
-
-        // Create Student Users
-        const students = [
-            {
-                email: 'student1@ictportal.co.zw',
-                name: 'Tinashe Mupfumira',
+        // Create Student User (matching seed.cjs)
+        const student = await prisma.user.upsert({
+            where: { email: 'student@ict.gov.zw' },
+            update: {},
+            create: {
+                email: 'student@ict.gov.zw',
+                name: 'Jane Student',
+                passwordHash: studentPassword,
+                role: 'STUDENT',
+                isActive: true,
+                lastLogin: new Date(),
             },
-            {
-                email: 'student2@ictportal.co.zw',
-                name: 'Rumbidzai Chiweshe',
-            },
-            {
-                email: 'student3@ictportal.co.zw',
-                name: 'Blessing Muchenje',
-            },
-        ]
-
-        for (const studentData of students) {
-            const student = await prisma.user.upsert({
-                where: { email: studentData.email },
-                update: {},
-                create: {
-                    ...studentData,
-                    passwordHash: studentPassword,
-                    role: 'STUDENT',
-                    isActive: true,
-                    lastLogin: new Date(),
-                },
-            })
-            console.log('✅ Student created:', student.email)
-        }
+        })
+        console.log('✅ Student created:', student.email)
 
         console.log('\n🎉 Test accounts created successfully!')
         console.log('\n📋 Account Credentials:')
         console.log('┌─────────────────────────────────────────────────────────────┐')
         console.log('│                    ADMIN ACCOUNT                           │')
         console.log('├─────────────────────────────────────────────────────────────┤')
-        console.log('│ Email: admin@ictportal.co.zw                               │')
-        console.log('│ Password: Admin123!@#                                      │')
+        console.log('│ Email: admin@ict.gov.zw                                    │')
+        console.log('│ Password: admin123                                         │')
         console.log('│ Role: ADMIN                                                │')
         console.log('└─────────────────────────────────────────────────────────────┘')
         console.log('\n┌─────────────────────────────────────────────────────────────┐')
-        console.log('│                  EDUCATOR ACCOUNTS                         │')
+        console.log('│                  EDUCATOR ACCOUNT                          │')
         console.log('├─────────────────────────────────────────────────────────────┤')
-        console.log('│ Email: john.mukamuri@ictportal.co.zw                       │')
-        console.log('│ Password: Educator123!@#                                   │')
-        console.log('│ Role: EDUCATOR                                             │')
-        console.log('├─────────────────────────────────────────────────────────────┤')
-        console.log('│ Email: sarah.mutasa@ictportal.co.zw                        │')
-        console.log('│ Password: Educator123!@#                                   │')
-        console.log('│ Role: EDUCATOR                                             │')
-        console.log('├─────────────────────────────────────────────────────────────┤')
-        console.log('│ Email: tendai.chigwada@ictportal.co.zw                     │')
-        console.log('│ Password: Educator123!@#                                   │')
+        console.log('│ Email: educator@ict.gov.zw                                 │')
+        console.log('│ Password: educator123                                      │')
         console.log('│ Role: EDUCATOR                                             │')
         console.log('└─────────────────────────────────────────────────────────────┘')
         console.log('\n┌─────────────────────────────────────────────────────────────┐')
-        console.log('│                  STUDENT ACCOUNTS                          │')
+        console.log('│                  STUDENT ACCOUNT                           │')
         console.log('├─────────────────────────────────────────────────────────────┤')
-        console.log('│ Email: student1@ictportal.co.zw                            │')
-        console.log('│ Password: Student123!@#                                    │')
-        console.log('│ Role: STUDENT                                              │')
-        console.log('├─────────────────────────────────────────────────────────────┤')
-        console.log('│ Email: student2@ictportal.co.zw                            │')
-        console.log('│ Password: Student123!@#                                    │')
-        console.log('│ Role: STUDENT                                              │')
-        console.log('├─────────────────────────────────────────────────────────────┤')
-        console.log('│ Email: student3@ictportal.co.zw                            │')
-        console.log('│ Password: Student123!@#                                    │')
+        console.log('│ Email: student@ict.gov.zw                                  │')
+        console.log('│ Password: student123                                       │')
         console.log('│ Role: STUDENT                                              │')
         console.log('└─────────────────────────────────────────────────────────────┘')
         console.log('\n🚀 You can now test the application with these accounts!')
+        console.log('💡 These credentials match the seed data in prisma/seed.cjs')
 
     } catch (error) {
         console.error('❌ Error creating test accounts:', error)

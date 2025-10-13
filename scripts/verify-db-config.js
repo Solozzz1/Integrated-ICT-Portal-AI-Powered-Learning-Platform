@@ -81,7 +81,7 @@ console.log('✅ Environment is set up for development')
 
 console.log('\n📋 To complete setup:')
 console.log('1. Install PostgreSQL')
-console.log('2. Create database: ict_portal')
+console.log('2. Create database: zimbabwe_ict_portal')
 console.log('3. Update DATABASE_URL in .env.local')
 console.log('4. Run: pnpm prisma generate')
 console.log('5. Run: pnpm prisma migrate dev')

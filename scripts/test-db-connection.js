@@ -30,8 +30,8 @@ async function testConnection() {
             console.log('\n💡 Authentication failed. Please check:')
             console.log('1. PostgreSQL is running')
             console.log('2. Username is correct (postgres)')
-            console.log('3. Password is correct (solozzz)')
-            console.log('4. Database exists (ict_portal)')
+            console.log('3. Password is correct in .env.local')
+            console.log('4. Database exists (zimbabwe_ict_portal)')
             console.log('5. Port is correct (5432)')
         }
     } finally {

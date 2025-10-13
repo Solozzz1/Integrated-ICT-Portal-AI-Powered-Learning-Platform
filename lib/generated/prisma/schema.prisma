@@ -1,0 +1,145 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Datasource and generator were created by prisma init
+// Keeping them as-is and appending models below.
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String?
+  passwordHash String
+  role         Role      @default(STUDENT)
+  createdAt    DateTime  @default(now())
+  lastLogin    DateTime?
+  isActive     Boolean   @default(true)
+
+  // Relations
+  accounts     Account[]
+  sessions     Session[]
+  resources    Resource[]    @relation("UserResources")
+  newsPosts    NewsPost[]    @relation("NewsAuthor")
+  forumPosts   ForumPost[]
+  forumReplies ForumReply[]
+  zoomMeetings ZoomMeeting[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Resource {
+  id           String   @id @default(cuid())
+  title        String
+  description  String?
+  fileUrl      String
+  fileType     String
+  category     String
+  uploadedAt   DateTime @default(now())
+  uploadedById String
+  downloads    Int      @default(0)
+  status       String   @default("draft")
+  tags         String[]
+
+  uploadedBy User @relation("UserResources", fields: [uploadedById], references: [id])
+}
+
+model NewsPost {
+  id          String   @id @default(cuid())
+  title       String
+  content     String
+  category    String
+  imageUrl    String?
+  authorId    String
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  author User @relation("NewsAuthor", fields: [authorId], references: [id])
+}
+
+model ForumPost {
+  id        String   @id @default(cuid())
+  title     String
+  content   String
+  authorId  String
+  createdAt DateTime @default(now())
+
+  author  User         @relation(fields: [authorId], references: [id])
+  replies ForumReply[]
+}
+
+model ForumReply {
+  id        String   @id @default(cuid())
+  content   String
+  postId    String
+  authorId  String
+  createdAt DateTime @default(now())
+
+  post   ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model ZoomMeeting {
+  id            String   @id @default(cuid())
+  topic         String
+  zoomMeetingId String?
+  startUrl      String?
+  joinUrl       String?
+  hostId        String
+  scheduledFor  DateTime
+
+  host User @relation(fields: [hostId], references: [id])
+}
+
+enum Role {
+  ADMIN
+  EDUCATOR
+  STUDENT
+  GUEST
+}

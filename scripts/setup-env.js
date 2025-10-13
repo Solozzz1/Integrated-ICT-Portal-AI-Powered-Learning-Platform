@@ -45,7 +45,7 @@ function createEnvFile() {
 # Generated on: ${new Date().toISOString()}
 
 # Database
-DATABASE_URL="postgresql://postgres:solozzz@localhost:5432/ict_portal?schema=public"
+DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/zimbabwe_ict_portal?schema=public"
 
 # NextAuth
 NEXTAUTH_URL="http://localhost:3000"
