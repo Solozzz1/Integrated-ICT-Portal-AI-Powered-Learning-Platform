@@ -4,6 +4,31 @@
 
 ---
 
+## ⚠️ **CRITICAL: Windows Users Read This First!**
+
+### **JavaScript files (.js) CANNOT be double-clicked on Windows!**
+
+If you try to run scripts by double-clicking or typing just the filename, they will **open in Notepad/your IDE** instead of executing.
+
+### ✅ **USE ONE OF THESE METHODS:**
+
+**🎯 Method 1: Batch File (EASIEST - Just Double-Click!)**
+```cmd
+setup-migration.bat
+```
+
+**🎯 Method 2: PowerShell Script**
+```powershell
+.\setup-migration.ps1
+```
+
+**🎯 Method 3: Node.js (Must type `node` before every `.js` file)**
+```powershell
+node scripts/migrate-setup.js
+```
+
+---
+
 ## ⚡ Quick Start (20 Minutes)
 
 ### 1️⃣ Prerequisites
@@ -20,15 +45,18 @@
 CREATE DATABASE zimbabwe_ict_portal;
 ```
 
-### 3️⃣ Run Setup
+### 3️⃣ Run Setup (Choose ONE)
 ```powershell
 # Copy project to new machine, then:
 cd "C:\path\to\project"
 
-# Option A: PowerShell (Windows)
+# Option A: Batch File (EASIEST - Just double-click!)
+setup-migration.bat
+
+# Option B: PowerShell (Interactive)
 .\setup-migration.ps1
 
-# Option B: Node.js (Cross-platform)
+# Option C: Node.js (Must use 'node' command!)
 node scripts/migrate-setup.js
 ```
 

@@ -7,7 +7,19 @@
  * to a new Windows machine. It checks prerequisites, creates necessary
  * files, and guides through the migration process.
  *
- * Usage: node scripts/migrate-setup.js
+ * ⚠️ WINDOWS USERS: This is a JavaScript file, NOT an executable!
+ * 
+ * ❌ WRONG: Double-clicking this file will open it in an editor
+ * ❌ WRONG: Running "migrate-setup.js" will fail
+ * 
+ * ✅ CORRECT Usage:
+ *    node scripts/migrate-setup.js
+ * 
+ * OR use the automated batch file:
+ *    setup-migration.bat
+ * 
+ * OR use the PowerShell script:
+ *    .\setup-migration.ps1
  */
 
 const fs = require('fs');
