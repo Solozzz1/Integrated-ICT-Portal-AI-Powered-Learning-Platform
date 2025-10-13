@@ -1,0 +1,143 @@
+================================================================================
+   ZIMBABWE ICT PORTAL - HOW TO RUN SCRIPTS ON WINDOWS
+================================================================================
+
+IMPORTANT: JavaScript files (.js) CANNOT be run by double-clicking!
+
+If you double-click a .js file or type just the filename, it will OPEN IN
+NOTEPAD instead of executing.
+
+================================================================================
+  CORRECT WAYS TO RUN SETUP
+================================================================================
+
+METHOD 1: BATCH FILE (EASIEST) ⭐ RECOMMENDED
+----------------------------------------
+Just DOUBLE-CLICK this file:
+   setup-migration.bat
+
+Or in Command Prompt:
+   cd "path\to\project"
+   setup-migration.bat
+
+✅ This works by double-clicking!
+✅ No special commands needed!
+✅ Fully automated!
+
+
+METHOD 2: POWERSHELL SCRIPT
+----------------------------------------
+Right-click → "Run with PowerShell"
+
+Or in PowerShell:
+   cd "path\to\project"
+   .\setup-migration.ps1
+
+✅ Interactive prompts
+✅ Secure password handling
+
+
+METHOD 3: NODE.JS COMMANDS
+----------------------------------------
+In Command Prompt or PowerShell:
+   cd "path\to\project"
+   node scripts/migrate-setup.js
+
+⚠️ You MUST type "node" before the script name!
+
+
+================================================================================
+  WHAT NOT TO DO
+================================================================================
+
+❌ DON'T double-click .js files (opens in editor)
+❌ DON'T type just "migrate-setup.js" (fails)
+❌ DON'T type just "scripts/migrate-setup.js" (fails)
+
+
+================================================================================
+  ALL AVAILABLE COMMANDS
+================================================================================
+
+Setup Commands (use 'node' before each):
+----------------------------------------
+node scripts/migrate-setup.js        - Full automated setup
+node scripts/setup-env.js            - Create .env.local
+node scripts/verify-db-config.js     - Verify configuration
+node scripts/test-db-connection.js   - Test database
+
+
+Database Commands (use 'npx' before each):
+----------------------------------------
+npx prisma generate        - Generate Prisma Client
+npx prisma migrate deploy  - Apply all migrations
+npx prisma db seed         - Seed database with test data
+npx prisma studio          - Open database GUI
+
+
+Development Commands (use 'pnpm' before each):
+----------------------------------------
+pnpm dev          - Start development server
+pnpm build        - Build for production
+pnpm start        - Start production server
+
+
+================================================================================
+  QUICK START CHECKLIST
+================================================================================
+
+1. Install Prerequisites:
+   ☐ Node.js 18+ from https://nodejs.org/
+   ☐ pnpm: npm install -g pnpm
+   ☐ PostgreSQL 16 from https://www.postgresql.org/download/windows/
+
+2. Create Database:
+   ☐ Open pgAdmin or psql
+   ☐ CREATE DATABASE zimbabwe_ict_portal;
+
+3. Run Setup:
+   ☐ DOUBLE-CLICK: setup-migration.bat
+   OR
+   ☐ Run: .\setup-migration.ps1
+   OR
+   ☐ Run: node scripts/migrate-setup.js
+
+4. Follow Prompts:
+   ☐ Enter PostgreSQL password
+   ☐ Wait for completion (20-30 minutes)
+
+5. Start Server:
+   ☐ Run: pnpm dev
+
+6. Open Browser:
+   ☐ Go to: http://localhost:3000
+
+7. Login:
+   ☐ Email: admin@ict.gov.zw
+   ☐ Password: admin123
+
+
+================================================================================
+  TEST ACCOUNTS
+================================================================================
+
+Admin:     admin@ict.gov.zw / admin123
+Educator:  educator@ict.gov.zw / educator123
+Student:   student@ict.gov.zw / student123
+
+
+================================================================================
+  NEED HELP?
+================================================================================
+
+Read these files:
+- START_HERE_WINDOWS.md (Quick start guide)
+- QUICK_SETUP_WINDOWS.md (Detailed Windows guide)
+- WINDOWS_MIGRATION_SETUP.md (Complete migration guide)
+- SCRIPT_VERIFICATION_REPORT.md (Troubleshooting)
+
+
+================================================================================
+  LAST UPDATED: October 13, 2025
+================================================================================
+
