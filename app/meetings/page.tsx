@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Calendar, Clock, Users, Video, Plus, Search, ExternalLink, AlertCircle, CheckCircle, XCircle } from "lucide-react"
+import { Calendar, Clock, Users, Video, Plus, Search, ExternalLink, AlertCircle, CheckCircle, XCircle, Home } from "lucide-react"
 import { toast } from "sonner"
 import { format } from "date-fns"
 
@@ -234,6 +234,18 @@ export default function MeetingsPage() {
     return (
         <div className="min-h-screen bg-background p-6">
             <div className="max-w-7xl mx-auto">
+                {/* Return Home Button */}
+                <div className="mb-4">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => router.push(user?.role === 'admin' ? '/admin' : user?.role === 'educator' ? '/educator' : '/dashboard')}
+                        className="gap-2"
+                    >
+                        <Home className="h-4 w-4" />
+                        Return Home
+                    </Button>
+                </div>
                 {/* Header */}
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
                     <div>

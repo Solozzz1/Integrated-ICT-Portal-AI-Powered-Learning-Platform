@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import Script from "next/script"
-import { Calendar, Clock, Eye, Search, Share2, Bookmark, TrendingUp, Globe, Zap, Users, Edit, Trash2 } from "lucide-react"
+import { Calendar, Clock, Eye, Search, Share2, Bookmark, TrendingUp, Globe, Zap, Users, Edit, Trash2, Home } from "lucide-react"
 import Hero from "@/components/hero"
 import { toast } from "sonner"
 import {
@@ -255,6 +255,18 @@ export default function NewsPage() {
       />
 
       <div className="p-6">
+        {/* Return Home Button */}
+        <div className="mb-4">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push(user?.role === 'admin' ? '/admin' : user?.role === 'educator' ? '/educator' : '/dashboard')}
+            className="gap-2"
+          >
+            <Home className="h-4 w-4" />
+            Return Home
+          </Button>
+        </div>
         {/* Featured News Section */}
         {featuredNews.length > 0 && (
           <div className="mb-8">

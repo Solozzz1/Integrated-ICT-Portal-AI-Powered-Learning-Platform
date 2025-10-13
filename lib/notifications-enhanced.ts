@@ -72,8 +72,7 @@ export class NotificationServiceEnhanced {
                 title: "New Learning Resource Available",
                 message: `A new ${resourceCategory} resource "${resourceTitle}" has been added to the platform.`,
                 type: "resource" as const,
-                actionUrl: `/resources/${resourceId}`,
-                data: { resourceId, resourceTitle, resourceCategory }
+                data: { resourceId, resourceTitle, resourceCategory, actionUrl: `/resources/${resourceId}` }
             }))
 
             await Promise.all(notifications.map(n => prisma.userNotification.create({ data: n })))
@@ -108,8 +107,7 @@ export class NotificationServiceEnhanced {
                 title: "New Article Published",
                 message: `${newsTitle}: ${newsExcerpt.substring(0, 100)}...`,
                 type: "system" as const,
-                actionUrl: `/news/${newsSlug}`,
-                data: { newsSlug, newsTitle }
+                data: { newsSlug, newsTitle, actionUrl: `/news/${newsSlug}` }
             }))
 
             await Promise.all(notifications.map(n => prisma.userNotification.create({ data: n })))
@@ -147,8 +145,7 @@ export class NotificationServiceEnhanced {
                     title: "Enrollment Confirmed",
                     message: `You've successfully enrolled in "${courseTitle}". Start learning today!`,
                     type: "course_update",
-                    actionUrl: `/courses/${courseId}`,
-                    data: { courseId, courseTitle }
+                    data: { courseId, courseTitle, actionUrl: `/courses/${courseId}` }
                 }
             })
 

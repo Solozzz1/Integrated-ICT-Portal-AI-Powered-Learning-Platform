@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Bot, Send, User, Lightbulb, BookOpen, Code, Shield, Zap, Copy, ThumbsUp, ThumbsDown } from "lucide-react"
+import { Bot, Send, User, Lightbulb, BookOpen, Code, Shield, Zap, Copy, ThumbsUp, ThumbsDown, Home } from "lucide-react"
 import Hero from "@/components/hero"
 
 interface ChatMessage {
@@ -224,7 +224,20 @@ export default function AIAssistantPage() {
         ctas={[{ label: "Start Learning", variant: "gradient", onClick: () => handleSendMessage("Help me get started with ICT learning") }]}
       />
 
-      <div className="flex h-[calc(100vh-4rem)]">
+      <div className="p-4">
+        {/* Return Home Button */}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => router.push(user?.role === 'admin' ? '/admin' : user?.role === 'educator' ? '/educator' : '/dashboard')}
+          className="gap-2 mb-4"
+        >
+          <Home className="h-4 w-4" />
+          Return Home
+        </Button>
+      </div>
+
+      <div className="flex h-[calc(100vh-8rem)]">
         {/* Sidebar */}
         <aside className="w-80 border-r border-border bg-card p-4">
           {/* Conversation Management */}

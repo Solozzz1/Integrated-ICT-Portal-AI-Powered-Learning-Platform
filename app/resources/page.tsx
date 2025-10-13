@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { BookOpen, Clock, Download, Filter, Play, Search, Star, Users, Video, FileText, Code, Heart, Bookmark, Share2 } from "lucide-react"
+import { BookOpen, Clock, Download, Filter, Play, Search, Star, Users, Video, FileText, Code, Heart, Bookmark, Share2, Home } from "lucide-react"
 import Hero from "@/components/hero"
 import { toast } from "sonner"
 
@@ -360,6 +360,18 @@ export default function LearningResourcesPage() {
       />
 
       <div className="p-6">
+        {/* Return Home Button */}
+        <div className="mb-4">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push(user?.role === 'admin' ? '/admin' : user?.role === 'educator' ? '/educator' : '/dashboard')}
+            className="gap-2"
+          >
+            <Home className="h-4 w-4" />
+            Return Home
+          </Button>
+        </div>
         {/* Search and Filter Section */}
         <div className="mb-8">
           <div className="flex flex-col md:flex-row gap-4 mb-6">

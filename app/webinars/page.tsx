@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Calendar, Clock, Video, User, ExternalLink, Search, Filter, Users, Settings } from "lucide-react"
+import { Calendar, Clock, Video, User, ExternalLink, Search, Filter, Users, Settings, Home } from "lucide-react"
 import { useAuth } from "@/components/auth/auth-provider"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -177,10 +177,16 @@ export default function WebinarsPage() {
                             </div>
                         </div>
                         <div className="flex items-center gap-4">
-                            <Button variant="outline" onClick={() => router.push("/dashboard")}>
-                                ← Back to Dashboard
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => router.push(user?.role === 'admin' ? '/admin' : user?.role === 'educator' ? '/educator' : '/dashboard')}
+                                className="gap-2"
+                            >
+                                <Home className="h-4 w-4" />
+                                Return Home
                             </Button>
-                            {(user.role === "ADMIN" || user.role === "EDUCATOR") && (
+                            {(user.role === "admin" || user.role === "educator") && (
                                 <Button onClick={() => router.push("/admin/zoom")}>
                                     <Settings className="mr-2 h-4 w-4" />
                                     Manage Meetings

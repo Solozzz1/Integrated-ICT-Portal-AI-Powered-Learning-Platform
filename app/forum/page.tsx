@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { MessageSquare, Search, Plus, ThumbsUp, MessageCircle, Eye, Video, Pin, Clock, User, Send, Edit, Trash2, Lock } from "lucide-react"
+import { MessageSquare, Search, Plus, ThumbsUp, MessageCircle, Eye, Video, Pin, Clock, User, Send, Edit, Trash2, Lock, Home } from "lucide-react"
 import { ZoomMeetingDialog } from "@/components/forum/zoom-meeting-dialog"
 import Hero from "@/components/hero"
 import { ForumDashboard } from "@/components/forum/forum-dashboard"
@@ -683,6 +683,18 @@ export default function ForumPage() {
       </header>
 
       <div className="p-6">
+        {/* Return Home Button */}
+        <div className="mb-4">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push(user?.role === 'admin' ? '/admin' : user?.role === 'educator' ? '/educator' : '/dashboard')}
+            className="gap-2"
+          >
+            <Home className="h-4 w-4" />
+            Return Home
+          </Button>
+        </div>
         {/* Main Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-6">
           <TabsList className="grid w-full grid-cols-2">
