@@ -5,7 +5,7 @@ const prisma = new PrismaClient()
 
 async function createTestAccounts() {
     console.log('🌱 Creating test accounts for Zimbabwe ICT Portal...')
-    console.log('=' * 60)
+    console.log('='.repeat(60))
 
     try {
         // Hash passwords (matching seed.cjs for consistency)

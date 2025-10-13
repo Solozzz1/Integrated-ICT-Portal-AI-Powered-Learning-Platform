@@ -160,15 +160,17 @@ export default function AIAssistantPage() {
 
     try {
       // Send message to OpenAI API
+      const requestBody: { message: string; conversationId?: string } = { message }
+      if (currentConversationId) {
+        requestBody.conversationId = currentConversationId
+      }
+
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          message,
-          conversationId: currentConversationId,
-        }),
+        body: JSON.stringify(requestBody),
       })
 
       const data = await response.json()
