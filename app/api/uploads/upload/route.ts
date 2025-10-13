@@ -23,6 +23,7 @@ export async function POST(request: NextRequest) {
 
         // Validate file type
         const allowedTypes = [
+            // Documents
             "application/pdf",
             "application/msword",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -31,23 +32,39 @@ export async function POST(request: NextRequest) {
             "application/vnd.ms-powerpoint",
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             "text/plain",
+            "text/csv",
+            // Images
             "image/jpeg",
             "image/png",
             "image/gif",
             "image/webp",
+            "image/svg+xml",
+            // Videos
+            "video/mp4",
+            "video/mpeg",
+            "video/webm",
+            "video/quicktime",
+            "video/x-msvideo",
+            // Audio
+            "audio/mpeg",
+            "audio/wav",
+            "audio/ogg",
         ]
 
         if (!allowedTypes.includes(file.type)) {
             return NextResponse.json(
-                { error: "File type not allowed. Allowed types: PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, TXT, JPG, PNG, GIF, WEBP" },
+                { error: `File type not allowed: ${file.type}. Allowed types: PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, TXT, CSV, JPG, PNG, GIF, WEBP, SVG, MP4, MPEG, WEBM, MOV, AVI, MP3, WAV, OGG` },
                 { status: 400 }
             )
         }
 
-        // Validate file size (10MB limit)
-        const maxSize = 10 * 1024 * 1024 // 10MB
+        // Validate file size (50MB limit for videos, 10MB for others)
+        const isVideo = file.type.startsWith('video/')
+        const maxSize = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024 // 50MB for videos, 10MB for others
         if (file.size > maxSize) {
-            return NextResponse.json({ error: "File too large. Maximum size is 10MB" }, { status: 400 })
+            return NextResponse.json({
+                error: `File too large. Maximum size is ${isVideo ? '50MB' : '10MB'}`
+            }, { status: 400 })
         }
 
         // Create uploads directory if it doesn't exist

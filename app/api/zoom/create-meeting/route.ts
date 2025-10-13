@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { serverConfig } from "@/lib/config"
+import { NotificationService } from "@/lib/notifications"
 
 interface ZoomTokenResponse {
   access_token: string
@@ -92,8 +93,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid start time format" }, { status: 400 })
     }
 
-    if (meetingStartTime <= now) {
-      return NextResponse.json({ error: "Start time must be in the future" }, { status: 400 })
+    // Allow small clock skew of up to 2 minutes
+    const skewMs = 2 * 60 * 1000
+    if (meetingStartTime.getTime() <= now.getTime() - skewMs) {
+      return NextResponse.json({ error: `Start time must be in the future (now: ${now.toISOString()})` }, { status: 400 })
     }
 
     // Get the current user
@@ -116,49 +119,54 @@ export async function POST(request: NextRequest) {
       // Safe no-op response when Zoom credentials are missing
       console.log("Zoom credentials not configured, using placeholder meeting data")
     } else {
-      // Get access token
-      const accessToken = await getZoomAccessToken()
+      try {
+        // Get access token
+        const accessToken = await getZoomAccessToken()
 
-      // Create meeting request
-      const zoomMeetingData: ZoomMeetingRequest = {
-        topic,
-        type: 2,
-        start_time: startTime,
-        duration,
-        timezone: serverConfig.timezone,
-        settings: {
-          host_video: true,
-          participant_video: true,
-          join_before_host: false,
-          mute_upon_entry: true,
-          waiting_room: true,
-          audio: "both",
-        },
-      }
-
-      // Create meeting via Zoom API
-      const response = await fetch("https://api.zoom.us/v2/users/me/meetings", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(zoomMeetingData),
-      })
-
-      if (response.ok) {
-        const meeting: ZoomMeetingResponse = await response.json()
-        meetingData = {
-          meetingId: meeting.id.toString(),
-          topic: meeting.topic,
-          startTime: meeting.start_time,
-          duration: meeting.duration,
-          joinUrl: meeting.join_url,
-          startUrl: meeting.start_url,
-          timezone: meeting.timezone,
+        // Create meeting request
+        const zoomMeetingData: ZoomMeetingRequest = {
+          topic,
+          type: 2,
+          start_time: startTime,
+          duration,
+          timezone: serverConfig.timezone,
+          settings: {
+            host_video: true,
+            participant_video: true,
+            join_before_host: false,
+            mute_upon_entry: true,
+            waiting_room: true,
+            audio: "both",
+          },
         }
-      } else {
-        console.error("Failed to create Zoom meeting, using placeholder data")
+
+        // Create meeting via Zoom API
+        const response = await fetch("https://api.zoom.us/v2/users/me/meetings", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(zoomMeetingData),
+        })
+
+        if (response.ok) {
+          const meeting: ZoomMeetingResponse = await response.json()
+          meetingData = {
+            meetingId: meeting.id.toString(),
+            topic: meeting.topic,
+            startTime: meeting.start_time,
+            duration: meeting.duration,
+            joinUrl: meeting.join_url,
+            startUrl: meeting.start_url,
+            timezone: meeting.timezone,
+          }
+        } else {
+          console.error("Failed to create Zoom meeting, using placeholder data")
+        }
+      } catch (zoomError) {
+        console.error("Zoom integration error, falling back to placeholder:", zoomError)
+        // keep placeholder meetingData
       }
     }
 
@@ -179,6 +187,19 @@ export async function POST(request: NextRequest) {
         tags: [],
       },
     })
+
+    // Send notifications to all users about the new meeting
+    try {
+      await NotificationService.broadcastMeetingNotification(
+        meetingData.topic,
+        'scheduled',
+        savedMeeting.id,
+        meetingStartTime
+      )
+    } catch (error) {
+      console.error("Error sending meeting notifications:", error)
+      // Don't fail the request if notifications fail
+    }
 
     return NextResponse.json({
       ...meetingData,

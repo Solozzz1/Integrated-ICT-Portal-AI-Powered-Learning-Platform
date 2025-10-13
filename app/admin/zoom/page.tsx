@@ -44,18 +44,18 @@ export default function ZoomManagementPage() {
   const [meetingErrors, setMeetingErrors] = useState<{ topic?: string; startTime?: string; duration?: string }>({})
 
   useEffect(() => {
-    if (!isLoading && (!user || user.role !== "admin")) {
+    if (!isLoading && (!user || (user.role !== "ADMIN" && user.role !== "EDUCATOR"))) {
       router.push("/login")
     }
   }, [user, isLoading, router])
 
   useEffect(() => {
-    if (user?.role === "admin") {
+    if (user && (user.role === "ADMIN" || user.role === "EDUCATOR")) {
       fetchMeetings()
     }
   }, [user])
 
-  if (isLoading || !user || user.role !== "admin") {
+  if (isLoading || !user || (user.role !== "ADMIN" && user.role !== "EDUCATOR")) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">

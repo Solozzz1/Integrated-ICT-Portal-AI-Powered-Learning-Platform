@@ -138,10 +138,10 @@ export default function InnovationLabPage() {
 
     const loadProjects = async () => {
         try {
-            const res = await fetch("/api/innovation/projects")
+            const res = await fetch("/api/innovations")
             if (res.ok) {
                 const data = await res.json()
-                setProjects(data.projects || [])
+                setProjects(data.innovations || [])
             }
         } catch (error) {
             console.error("Error loading projects:", error)
@@ -179,13 +179,14 @@ export default function InnovationLabPage() {
         }
 
         try {
-            const res = await fetch("/api/innovation/projects", {
+            const res = await fetch("/api/innovations", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     ...formData,
                     budget: formData.budget ? parseFloat(formData.budget) : undefined,
                     teamMembers: formData.teamMembers.filter(Boolean),
+                    status: "draft",
                 }),
             })
 
@@ -208,10 +209,11 @@ export default function InnovationLabPage() {
         if (!editingProject) return
 
         try {
-            const res = await fetch(`/api/innovation/projects/${editingProject.id}`, {
+            const res = await fetch("/api/innovations", {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
+                    id: editingProject.id,
                     ...formData,
                     budget: formData.budget ? parseFloat(formData.budget) : undefined,
                     teamMembers: formData.teamMembers.filter(Boolean),
@@ -236,8 +238,10 @@ export default function InnovationLabPage() {
 
     const handleDeleteProject = async (projectId: string) => {
         try {
-            const res = await fetch(`/api/innovation/projects/${projectId}`, {
+            const res = await fetch("/api/innovations", {
                 method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id: projectId }),
             })
 
             if (res.ok) {
@@ -255,10 +259,10 @@ export default function InnovationLabPage() {
 
     const handleStatusChange = async (projectId: string, newStatus: string) => {
         try {
-            const res = await fetch(`/api/innovation/projects/${projectId}`, {
-                method: "PATCH",
+            const res = await fetch("/api/innovations", {
+                method: "PUT",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ status: newStatus }),
+                body: JSON.stringify({ id: projectId, status: newStatus }),
             })
 
             if (res.ok) {

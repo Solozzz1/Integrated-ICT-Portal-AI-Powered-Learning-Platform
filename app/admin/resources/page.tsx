@@ -81,6 +81,8 @@ export default function ResourceManagement() {
     category: "",
     tags: "",
   })
+  const [uploadMode, setUploadMode] = useState<"file" | "url">("file")
+  const [videoUrl, setVideoUrl] = useState("")
   const [uploadErrors, setUploadErrors] = useState<{ title?: string; description?: string; category?: string; tags?: string }>({})
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Resource | null>(null)
@@ -234,36 +236,81 @@ export default function ResourceManagement() {
     if (!uploadForm.category) {
       errors.category = "Please select a category"
     }
+    if (uploadMode === "url") {
+      try {
+        const u = new URL(videoUrl)
+        if (!u.protocol.startsWith("http")) throw new Error()
+      } catch {
+        errors.tags = "Enter a valid video URL"
+      }
+    }
     if (Object.keys(errors).length > 0) {
       setUploadErrors(errors)
       return
     }
+    // URL mode: create resource directly
+    if (uploadMode === "url") {
+      try {
+        const tags = uploadForm.tags.split(",").map((t) => t.trim()).filter(Boolean)
+        const res = await fetch("/api/resources", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: uploadForm.title,
+            description: uploadForm.description,
+            category: uploadForm.category,
+            fileUrl: videoUrl,
+            fileType: "video/url",
+            tags,
+            status: "draft",
+          }),
+        })
+        if (!res.ok) throw new Error((await res.json()).error || "Failed to create resource")
+        const { resource } = await res.json()
+        const mapped: Resource = {
+          id: resource.id,
+          title: resource.title,
+          description: resource.description || "",
+          category: resource.category,
+          type: "video",
+          fileUrl: resource.fileUrl,
+          uploadedBy: user?.name || "Admin",
+          uploadedAt: resource.uploadedAt,
+          downloads: 0,
+          status: resource.status,
+          tags,
+        }
+        setResources((prev) => [mapped, ...prev])
+        toast.success("Video resource added successfully!")
+        setIsUploadDialogOpen(false)
+        setSelectedFile(null)
+        setVideoUrl("")
+        setUploadForm({ title: "", description: "", category: "", tags: "" })
+        return
+      } catch (err) {
+        console.error('Resource (URL) error:', err)
+        toast.error(err instanceof Error ? err.message : "Failed to add resource")
+        return
+      }
+    }
 
+    // File mode: upload then create resource
     if (!selectedFile) {
       toast.error("Please select a file")
       return
     }
-    // Request presigned data (S3 when configured, otherwise fallback)
-    let fileUrl = `/uploads/${selectedFile.name}`
     const fileType = selectedFile.type || "document"
     try {
-      const presign = await fetch("/api/uploads/presign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileName: selectedFile.name, contentType: fileType }),
-      })
-      if (presign.ok) {
-        const data = await presign.json()
-        fileUrl = data.fileUrl || fileUrl
-        // If strategy is s3, client would upload the file to data.uploadUrl here.
-        // For now, we skip direct upload to keep placeholder lightweight.
-      }
-    } catch (e) { }
-    const tags = uploadForm.tags
-      .split(",")
-      .map((tag) => tag.trim())
-      .filter(Boolean)
-    try {
+      const formData = new FormData()
+      formData.append('file', selectedFile)
+      formData.append('category', 'resources')
+      toast.info("Uploading file...")
+      const uploadRes = await fetch("/api/uploads/upload", { method: "POST", body: formData })
+      if (!uploadRes.ok) throw new Error((await uploadRes.json()).error || "File upload failed")
+      const uploadData = await uploadRes.json()
+      const fileUrl = uploadData.fileUrl
+      const tags = uploadForm.tags.split(",").map((tag) => tag.trim()).filter(Boolean)
+      toast.info("Creating resource record...")
       const res = await fetch("/api/resources", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -273,11 +320,13 @@ export default function ResourceManagement() {
           category: uploadForm.category,
           fileUrl,
           fileType,
+          fileName: selectedFile.name,
+          fileSize: selectedFile.size,
           tags,
           status: "draft",
         }),
       })
-      if (!res.ok) throw new Error("Upload failed")
+      if (!res.ok) throw new Error((await res.json()).error || "Failed to create resource")
       const { resource } = await res.json()
       const mapped: Resource = {
         id: resource.id,
@@ -293,12 +342,13 @@ export default function ResourceManagement() {
         tags,
       }
       setResources((prev) => [mapped, ...prev])
-      toast.success("Resource uploaded")
+      toast.success("Resource uploaded successfully!")
       setIsUploadDialogOpen(false)
       setSelectedFile(null)
       setUploadForm({ title: "", description: "", category: "", tags: "" })
-    } catch (e) {
-      toast.error("Failed to upload resource")
+    } catch (err) {
+      console.error('Resource upload error:', err)
+      toast.error(err instanceof Error ? err.message : "Failed to upload resource")
     }
   }
 
@@ -469,26 +519,58 @@ export default function ResourceManagement() {
                       Upload Resource
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="max-w-2xl">
+                  <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
                     <DialogHeader>
                       <DialogTitle>Upload New Resource</DialogTitle>
                       <DialogDescription>Add a new learning resource to the portal</DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4">
                       <div>
-                        <Label htmlFor="file">File Upload</Label>
-                        <Input
-                          id="file"
-                          type="file"
-                          onChange={handleFileUpload}
-                          accept=".pdf,.doc,.docx,.ppt,.pptx,.mp4,.avi,.mov,.jpg,.jpeg,.png,.gif"
-                        />
-                        {selectedFile && (
-                          <p className="text-sm text-muted-foreground mt-1">
-                            Selected: {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
-                          </p>
-                        )}
+                        <Label>Upload Mode</Label>
+                        <div className="mt-2 flex gap-2">
+                          <Button type="button" variant={uploadMode === 'file' ? 'default' : 'outline'} onClick={() => setUploadMode('file')}>File</Button>
+                          <Button type="button" variant={uploadMode === 'url' ? 'default' : 'outline'} onClick={() => setUploadMode('url')}>Video URL</Button>
+                        </div>
                       </div>
+                      {uploadMode === 'file' ? (
+                        <div>
+                          <Label htmlFor="file">File Upload</Label>
+                          <p className="text-xs text-muted-foreground mb-2">
+                            Supported: PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, MP4, AVI, MOV, WEBM, JPG, PNG, GIF, WEBP, CSV, TXT (max 10MB, videos 50MB)
+                          </p>
+                          <Input
+                            id="file"
+                            type="file"
+                            onChange={handleFileUpload}
+                            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.mp4,.avi,.mov,.webm,.jpg,.jpeg,.png,.gif,.webp,.csv,.txt"
+                          />
+                          {selectedFile && (
+                            <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded flex items-center gap-2">
+                              {selectedFile.type.startsWith('video/') ? (
+                                <Video className="h-5 w-5 text-blue-600" />
+                              ) : selectedFile.type.startsWith('image/') ? (
+                                <ImageIcon className="h-5 w-5 text-blue-600" />
+                              ) : selectedFile.type.includes('pdf') ? (
+                                <FileText className="h-5 w-5 text-red-600" />
+                              ) : (
+                                <FileText className="h-5 w-5 text-gray-600" />
+                              )}
+                              <div className="flex-1">
+                                <p className="text-sm font-medium">{selectedFile.name}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {(selectedFile.size / 1024 / 1024).toFixed(2)} MB • {selectedFile.type || 'Unknown type'}
+                                </p>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div>
+                          <Label htmlFor="videoUrl">Video URL</Label>
+                          <Input id="videoUrl" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="https://... (YouTube, Vimeo, MP4 link)" />
+                          <p className="text-xs text-muted-foreground mt-1">Provide a direct MP4 link or a streaming URL.</p>
+                        </div>
+                      )}
                       <div>
                         <Label htmlFor="title">Title</Label>
                         <Input

@@ -173,19 +173,10 @@ export default function NewsFeed({
     }
 
     const getImageForArticle = (article: NewsArticle) => {
-        // Use article image if available, otherwise use category-based images
         if (article.imageUrl) return article.imageUrl
-
-        const categoryImages: Record<string, string> = {
-            'technology': '/5g-network-zimbabwe.jpg',
-            'education': '/digital-literacy-course.jpg',
-            'innovation': '/ict-innovation-challenge.jpg',
-            'announcement': '/cybersecurity-awareness.jpg',
-            'update': '/digital-transformation-zimbabwe.jpg',
-            'event': '/ai-research-center.jpg'
-        }
-
-        return categoryImages[article.category] || '/placeholder.jpg'
+        const defaults = ['/news01.jpg', '/news02.jpg']
+        const idx = Math.abs((article.id || article.title || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % defaults.length
+        return defaults[idx]
     }
 
     if (loading) {
@@ -290,15 +281,14 @@ export default function NewsFeed({
                                         {article.excerpt}
                                     </CardDescription>
                                 </div>
-                                {article.imageUrl && (
-                                    <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0">
-                                        <img
-                                            src={getImageForArticle(article)}
-                                            alt={article.title}
-                                            className="w-full h-full object-cover"
-                                        />
-                                    </div>
-                                )}
+                                <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0">
+                                    <img
+                                        src={getImageForArticle(article)}
+                                        alt={article.title}
+                                        className="w-full h-full object-cover"
+                                        onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/placeholder.jpg' }}
+                                    />
+                                </div>
                             </div>
                         </CardHeader>
                         <CardContent>
@@ -372,7 +362,7 @@ export default function NewsFeed({
                                     >
                                         <Bookmark className={`h-4 w-4 ${article.isBookmarked ? "fill-current" : ""}`} />
                                     </Button>
-                                    <Button size="sm">
+                                    <Button size="sm" onClick={() => window.location.href = `/news/${article.slug || article.id}`}>
                                         Read More
                                     </Button>
                                 </div>

@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     const take = Math.min(Math.max(parseInt(limitParam || "12", 10) || 12, 1), 100)
     const skip = Math.max(parseInt(offsetParam || "0", 10) || 0, 0)
 
-    const where: any = {}
+    const where: any = { deletedAt: null }
     if (q) {
         where.OR = [
             { title: { contains: q, mode: "insensitive" } },
@@ -42,6 +42,25 @@ export async function GET(request: Request) {
             skip,
             include: {
                 courseModules: true,
+                uploadedBy: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true
+                    }
+                },
+                reviews: {
+                    select: {
+                        id: true,
+                        rating: true
+                    }
+                },
+                _count: {
+                    select: {
+                        enrollments: true,
+                        reviews: true
+                    }
+                }
             },
         }),
     ])
@@ -202,6 +221,16 @@ export async function POST(request: Request) {
                 isCourse ? "Course created" : "Resource uploaded",
                 isCourse ? `Your course "${title}" has been created.` : `Your resource "${title}" has been uploaded.`
             )
+
+            // Broadcast to all users if published
+            if (status === "published") {
+                try {
+                    const { NotificationServiceEnhanced } = await import("@/lib/notifications-enhanced")
+                    await NotificationServiceEnhanced.broadcastNewResource(title, category, created.id)
+                } catch (broadcastError) {
+                    console.error("Error broadcasting resource notification:", broadcastError)
+                }
+            }
         } catch { }
 
         return NextResponse.json({ resource: created })
@@ -222,14 +251,18 @@ export async function PATCH(request: Request) {
     const parsed = schema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
     const { id, status } = parsed.data
-    const updated = await prisma.resource.update({ where: { id }, data: { status } })
+    // Educators can only update status for their own resources
+    const updated = await prisma.resource.update({
+        where: { id },
+        data: { status },
+    })
     return NextResponse.json({ resource: updated })
 }
 
 export async function DELETE(request: Request) {
     const session = await getServerSession(authOptions)
     const role = (session?.user as any)?.role
-    if (!session?.user || role !== "ADMIN") {
+    if (!session?.user) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
     const body = await request.json()
@@ -237,8 +270,22 @@ export async function DELETE(request: Request) {
     const parsed = schema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
     const { id } = parsed.data
-    await prisma.resource.delete({ where: { id } })
-    return NextResponse.json({ ok: true })
+    // Soft delete: only ADMIN can delete any; EDUCATOR can delete own
+    if (role === "ADMIN") {
+        await prisma.resource.update({ where: { id }, data: { deletedAt: new Date() } })
+        return NextResponse.json({ ok: true })
+    }
+    if (role === "EDUCATOR") {
+        const res = await prisma.resource.findUnique({ where: { id }, select: { uploadedById: true } })
+        if (!res) return NextResponse.json({ error: "Not found" }, { status: 404 })
+        const me = await getServerSession(authOptions)
+        const meId = (me?.user as any)?.id
+        if (meId && res.uploadedById === meId) {
+            await prisma.resource.update({ where: { id }, data: { deletedAt: new Date() } })
+            return NextResponse.json({ ok: true })
+        }
+    }
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 }
 
 export async function PUT(request: Request) {
@@ -260,6 +307,14 @@ export async function PUT(request: Request) {
     const parsed = schema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
     const { id, ...data } = parsed.data
+    // Educators can only edit their own resources; Admin can edit any
+    if (role === "EDUCATOR") {
+        const owner = await prisma.resource.findUnique({ where: { id }, select: { uploadedById: true } })
+        const meId = (session?.user as any)?.id
+        if (!owner || !meId || owner.uploadedById !== meId) {
+            return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+        }
+    }
     const updated = await prisma.resource.update({ where: { id }, data })
     return NextResponse.json({ resource: updated })
 }

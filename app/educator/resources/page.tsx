@@ -150,27 +150,37 @@ export default function EducatorResourcesPage() {
             return
         }
 
-        let fileUrl = `/uploads/${selectedFile.name}`
         const fileType = selectedFile.type || "document"
+        console.log('Educator uploading resource:', selectedFile.name, selectedFile.type)
 
         try {
-            const presign = await fetch("/api/uploads/presign", {
+            // First, upload the actual file
+            const formData = new FormData()
+            formData.append('file', selectedFile)
+            formData.append('category', 'resources')
+
+            toast.info("Uploading file...")
+            const uploadRes = await fetch("/api/uploads/upload", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ fileName: selectedFile.name, contentType: fileType }),
+                body: formData,
             })
-            if (presign.ok) {
-                const data = await presign.json()
-                fileUrl = data.fileUrl || fileUrl
+
+            if (!uploadRes.ok) {
+                const errorData = await uploadRes.json()
+                throw new Error(errorData.error || "File upload failed")
             }
-        } catch (e) { }
 
-        const tags = uploadForm.tags
-            .split(",")
-            .map((tag) => tag.trim())
-            .filter(Boolean)
+            const uploadData = await uploadRes.json()
+            console.log('File uploaded successfully:', uploadData)
+            const fileUrl = uploadData.fileUrl
 
-        try {
+            // Then create the resource record
+            const tags = uploadForm.tags
+                .split(",")
+                .map((tag) => tag.trim())
+                .filter(Boolean)
+
+            toast.info("Creating resource record...")
             const res = await fetch("/api/resources", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -180,19 +190,26 @@ export default function EducatorResourcesPage() {
                     category: uploadForm.category,
                     fileUrl,
                     fileType,
+                    fileName: selectedFile.name,
+                    fileSize: selectedFile.size,
                     tags,
-                    status: "review", // Educators submit for review
+                    status: "published", // Educators can publish directly
                 }),
             })
-            if (!res.ok) throw new Error("Upload failed")
 
-            toast.success("Resource submitted for review")
+            if (!res.ok) {
+                const errorData = await res.json()
+                throw new Error(errorData.error || "Failed to create resource")
+            }
+
+            toast.success("Resource uploaded and published successfully!")
             setIsUploadDialogOpen(false)
             setSelectedFile(null)
             setUploadForm({ title: "", description: "", category: "", tags: "" })
             loadResources()
-        } catch (e) {
-            toast.error("Failed to upload resource")
+        } catch (err) {
+            console.error('Resource upload error:', err)
+            toast.error(err instanceof Error ? err.message : "Failed to upload resource")
         }
     }
 
@@ -393,16 +410,33 @@ export default function EducatorResourcesPage() {
                                             <div className="space-y-4">
                                                 <div>
                                                     <Label htmlFor="file">File Upload</Label>
+                                                    <p className="text-xs text-muted-foreground mb-2">
+                                                        Supported: PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, MP4, AVI, MOV, WEBM, JPG, PNG, GIF, WEBP, CSV, TXT (max 10MB, videos 50MB)
+                                                    </p>
                                                     <Input
                                                         id="file"
                                                         type="file"
                                                         onChange={handleFileUpload}
-                                                        accept=".pdf,.doc,.docx,.ppt,.pptx,.mp4,.avi,.mov,.jpg,.jpeg,.png,.gif"
+                                                        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.mp4,.avi,.mov,.webm,.jpg,.jpeg,.png,.gif,.webp,.csv,.txt"
                                                     />
                                                     {selectedFile && (
-                                                        <p className="text-sm text-muted-foreground mt-1">
-                                                            Selected: {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
-                                                        </p>
+                                                        <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded flex items-center gap-2">
+                                                            {selectedFile.type.startsWith('video/') ? (
+                                                                <Video className="h-5 w-5 text-blue-600" />
+                                                            ) : selectedFile.type.startsWith('image/') ? (
+                                                                <ImageIcon className="h-5 w-5 text-blue-600" />
+                                                            ) : selectedFile.type.includes('pdf') ? (
+                                                                <FileText className="h-5 w-5 text-red-600" />
+                                                            ) : (
+                                                                <FileText className="h-5 w-5 text-gray-600" />
+                                                            )}
+                                                            <div className="flex-1">
+                                                                <p className="text-sm font-medium">{selectedFile.name}</p>
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    {(selectedFile.size / 1024 / 1024).toFixed(2)} MB • {selectedFile.type || 'Unknown type'}
+                                                                </p>
+                                                            </div>
+                                                        </div>
                                                     )}
                                                 </div>
                                                 <div>
@@ -459,7 +493,8 @@ export default function EducatorResourcesPage() {
                                                 </div>
                                                 <div className="flex gap-2 pt-4">
                                                     <Button onClick={handleUploadSubmit} className="flex-1">
-                                                        Submit for Review
+                                                        <CheckCircle className="h-4 w-4 mr-2" />
+                                                        Upload & Publish
                                                     </Button>
                                                     <Button variant="outline" onClick={() => setIsUploadDialogOpen(false)}>
                                                         Cancel
@@ -592,12 +627,42 @@ export default function EducatorResourcesPage() {
                                                     </TableCell>
                                                     <TableCell>
                                                         <div className="flex items-center gap-2">
-                                                            <Button variant="ghost" size="sm">
+                                                            <Button variant="ghost" size="sm" onClick={() => router.push(`/resources/${resource.id}`)}>
                                                                 <Eye className="h-4 w-4" />
                                                             </Button>
                                                             <Button variant="ghost" size="sm">
                                                                 <Edit className="h-4 w-4" />
                                                             </Button>
+                                                            <AlertDialog>
+                                                                <AlertDialogTrigger asChild>
+                                                                    <Button variant="ghost" size="sm">
+                                                                        <Trash2 className="h-4 w-4 text-red-600" />
+                                                                    </Button>
+                                                                </AlertDialogTrigger>
+                                                                <AlertDialogContent>
+                                                                    <AlertDialogHeader>
+                                                                        <AlertDialogTitle>Delete resource?</AlertDialogTitle>
+                                                                        <AlertDialogDescription>
+                                                                            This will remove the resource from visibility. You can contact admin to restore if needed.
+                                                                        </AlertDialogDescription>
+                                                                    </AlertDialogHeader>
+                                                                    <AlertDialogFooter>
+                                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                        <AlertDialogAction onClick={async () => {
+                                                                            const previous = resources
+                                                                            setResources(prev => prev.filter(r => r.id !== resource.id))
+                                                                            try {
+                                                                                const res = await fetch('/api/resources', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: resource.id }) })
+                                                                                if (!res.ok) throw new Error('Failed')
+                                                                                toast.success('Resource deleted')
+                                                                            } catch {
+                                                                                toast.error('Failed to delete')
+                                                                                setResources(previous)
+                                                                            }
+                                                                        }}>Delete</AlertDialogAction>
+                                                                    </AlertDialogFooter>
+                                                                </AlertDialogContent>
+                                                            </AlertDialog>
                                                         </div>
                                                     </TableCell>
                                                 </TableRow>

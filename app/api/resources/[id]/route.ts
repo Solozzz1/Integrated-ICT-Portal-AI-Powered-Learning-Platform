@@ -15,9 +15,6 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
                 if (authToken) userId = authToken
             } catch { /* ignore */ }
         }
-        if (!userId) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-        }
 
         const resource = await prisma.resource.findUnique({
             where: { id: params.id },
@@ -40,7 +37,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
                     },
                     orderBy: { createdAt: "desc" }
                 },
-                enrollments: {
+                enrollments: userId ? {
                     where: { userId },
                     select: {
                         id: true,
@@ -48,11 +45,37 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
                         status: true,
                         enrolledAt: true
                     }
+                } : false,
+                courseModules: true,
+                likes: userId ? {
+                    where: { userId },
+                    select: {
+                        id: true
+                    }
+                } : false,
+                connections: userId ? {
+                    where: { userId },
+                    select: {
+                        id: true,
+                        type: true
+                    }
+                } : false,
+                _count: {
+                    select: {
+                        enrollments: true,
+                        reviews: true,
+                        likes: true
+                    }
                 }
             }
         })
 
-        if (!resource) {
+        if (!resource || resource.deletedAt) {
+            return NextResponse.json({ error: "Resource not found" }, { status: 404 })
+        }
+
+        // Only show published resources to non-authenticated users
+        if (!userId && resource.status !== "published") {
             return NextResponse.json({ error: "Resource not found" }, { status: 404 })
         }
 
@@ -77,13 +100,11 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
                 if (authToken) userId = authToken
             } catch { /* ignore */ }
         }
-        if (!userId) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-        }
 
         const { action } = await request.json()
 
         if (action === "download") {
+            // Allow download without authentication for all users
             // Increment download count
             await prisma.resource.update({
                 where: { id: params.id },
@@ -91,6 +112,11 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
             })
 
             return NextResponse.json({ success: true })
+        }
+
+        // All other actions require authentication
+        if (!userId) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
         }
 
         if (action === "enroll") {
@@ -141,6 +167,79 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
             } catch { }
 
             return NextResponse.json({ enrollment })
+        }
+
+        if (action === "like") {
+            // Check if already liked
+            const existingLike = await prisma.resourceLike.findUnique({
+                where: {
+                    resourceId_userId: {
+                        resourceId: params.id,
+                        userId
+                    }
+                }
+            })
+
+            if (existingLike) {
+                // Unlike
+                await prisma.resourceLike.delete({
+                    where: {
+                        resourceId_userId: {
+                            resourceId: params.id,
+                            userId
+                        }
+                    }
+                })
+                return NextResponse.json({ liked: false })
+            } else {
+                // Like
+                await prisma.resourceLike.create({
+                    data: {
+                        resourceId: params.id,
+                        userId
+                    }
+                })
+                return NextResponse.json({ liked: true })
+            }
+        }
+
+        if (action === "connect") {
+            const { connectionType } = await request.json()
+
+            // Check if already connected with this type
+            const existingConnection = await prisma.resourceConnection.findUnique({
+                where: {
+                    resourceId_userId_type: {
+                        resourceId: params.id,
+                        userId,
+                        type: connectionType || "bookmark"
+                    }
+                }
+            })
+
+            if (existingConnection) {
+                // Remove connection
+                await prisma.resourceConnection.delete({
+                    where: {
+                        resourceId_userId_type: {
+                            resourceId: params.id,
+                            userId,
+                            type: connectionType || "bookmark"
+                        }
+                    }
+                })
+                return NextResponse.json({ connected: false })
+            } else {
+                // Create connection
+                await prisma.resourceConnection.create({
+                    data: {
+                        resourceId: params.id,
+                        userId,
+                        type: connectionType || "bookmark"
+                    }
+                })
+                return NextResponse.json({ connected: true })
+            }
         }
 
         return NextResponse.json({ error: "Invalid action" }, { status: 400 })

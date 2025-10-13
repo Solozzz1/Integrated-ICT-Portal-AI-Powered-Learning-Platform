@@ -379,17 +379,9 @@ export default function ResourceRecommendations({
 
     const getImageForResource = (resource: LearningResource) => {
         if (resource.imageUrl) return resource.imageUrl
-
-        const categoryImages: Record<string, string> = {
-            'programming': '/python-programming-course.png',
-            'web-development': '/web-development-html-css.jpg',
-            'data-science': '/excel-data-analysis.jpg',
-            'mobile-development': '/mobile-app-development.png',
-            'cybersecurity': '/cybersecurity-fundamentals.jpg',
-            'digital-literacy': '/digital-skills-training.jpg'
-        }
-
-        return categoryImages[resource.category] || '/placeholder.jpg'
+        const defaults = ['/learningprogres01.jpg', '/learningprogres02.jpg']
+        const idx = Math.abs((resource.id || resource.title || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % defaults.length
+        return defaults[idx]
     }
 
     if (loading) {

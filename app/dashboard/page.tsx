@@ -147,7 +147,7 @@ export default function DashboardPage() {
             // News
             if (newsRes.ok) {
                 const n = await newsRes.json()
-                setNews(Array.isArray(n.items) ? n.items : Array.isArray(n) ? n : [])
+                setNews(Array.isArray(n.news) ? n.news : Array.isArray(n) ? n : [])
             } else {
                 setNews([])
             }
@@ -241,8 +241,8 @@ export default function DashboardPage() {
                             title={<>We Solve IT Problems With Technology</>}
                             subtitle="Access courses, collaborate in forums, and leverage AI for faster learning."
                             ctas={[
-                                { label: "Browse Courses", href: "/resources", variant: "gradient" },
-                                { label: "Ask AI Assistant", href: "/ai-assistant", variant: "primaryOutline" },
+                                { label: "Browse Courses", href: "/courses", variant: "gradient" },
+                                { label: "Learning Resources", href: "/resources", variant: "primaryOutline" },
                             ]}
                             className="rounded-xl overflow-hidden relative"
                         >
@@ -455,7 +455,7 @@ export default function DashboardPage() {
                                                             <div className="text-sm font-medium line-clamp-1">{item.title}</div>
                                                             <div className="text-xs text-muted-foreground line-clamp-2">{item.excerpt || ''}</div>
                                                         </div>
-                                                        <Button size="sm" variant="outline" onClick={() => router.push(`/news`)}>View</Button>
+                                                        <Button size="sm" variant="outline" onClick={() => router.push(`/news/${item.slug || item.id}`)}>View</Button>
                                                     </div>
                                                 ))
                                             ) : (
@@ -599,8 +599,8 @@ export default function DashboardPage() {
                                         </CardHeader>
                                         <CardContent>
                                             <div className="space-y-3">
-                                                {dashboardData.achievements?.earned && dashboardData.achievements.earned.length > 0 ? (
-                                                    dashboardData.achievements.earned.slice(0, 3).map((achievement: any, index: number) => (
+                                                {dashboardData.achievements && Array.isArray(dashboardData.achievements) && dashboardData.achievements.length > 0 ? (
+                                                    dashboardData.achievements.slice(0, 3).map((achievement: any, index: number) => (
                                                         <div key={index} className="flex items-center gap-3">
                                                             <div className="w-8 h-8 rounded-full bg-yellow-100 flex items-center justify-center">
                                                                 <Award className="h-4 w-4 text-yellow-600" />

@@ -96,10 +96,10 @@ export default function Sidebar({ user, unreadNotifications = 0, isCollapsed = f
                     isActive: pathname.startsWith("/ai-assistant")
                 },
                 {
-                    name: "Innovation Lab",
-                    href: "/innovation",
+                    name: "Innovation Hub",
+                    href: "/innovations",
                     icon: Lightbulb,
-                    isActive: pathname.startsWith("/innovation")
+                    isActive: pathname.startsWith("/innovations")
                 },
                 {
                     name: "Study Groups",

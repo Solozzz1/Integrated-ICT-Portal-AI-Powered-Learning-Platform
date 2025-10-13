@@ -90,7 +90,7 @@ export default function NewsPage() {
             views: 0,
             featured: !!n.featured,
             tags: [],
-            imageUrl: n.imageUrl || "/placeholder.jpg",
+            imageUrl: n.imageUrl || "",
           }))
           setAllNews(mapped)
           setFilteredNews(mapped)
@@ -264,9 +264,10 @@ export default function NewsPage() {
                 <Card key={article.id} className="overflow-hidden ui-shadow-elevated transition-shadow">
                   <div className="aspect-video relative overflow-hidden">
                     <img
-                      src={article.imageUrl || "/placeholder.svg"}
+                      src={article.imageUrl || (Math.abs((article.id || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % 2 === 0 ? '/news01.jpg' : '/news02.jpg')}
                       alt={article.title}
                       className="w-full h-full object-cover"
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/news01.jpg' }}
                     />
                     <div className="absolute top-4 left-4">
                       <Badge className={getCategoryColor(article.category)}>
@@ -388,25 +389,11 @@ export default function NewsPage() {
             .filter((article) => !article.featured)
             .slice(page * pageSize, page * pageSize + pageSize)
             .map((article) => {
-              // Select appropriate image based on article content
               const getNewsImage = (article: NewsArticle) => {
-                if (article.title.toLowerCase().includes('ai') || article.title.toLowerCase().includes('artificial intelligence')) {
-                  return '/# AI Productivity Revolution in the Workplace 📈….jpg'
-                } else if (article.title.toLowerCase().includes('data') || article.title.toLowerCase().includes('numbers')) {
-                  return '/In the world of numbers, a silent revolution is….jpg'
-                } else if (article.title.toLowerCase().includes('uncertainty') || article.title.toLowerCase().includes('business')) {
-                  return '/How to Act in the Face of Uncertainty - WSJ.jpg'
-                } else if (article.title.toLowerCase().includes('innovation') || article.title.toLowerCase().includes('challenge')) {
-                  return '/ict-innovation-challenge.jpg'
-                } else if (article.title.toLowerCase().includes('research') || article.title.toLowerCase().includes('development')) {
-                  return '/ai-research-center.jpg'
-                } else if (article.title.toLowerCase().includes('cybersecurity') || article.title.toLowerCase().includes('security')) {
-                  return '/cybersecurity-awareness.jpg'
-                } else if (article.title.toLowerCase().includes('5g') || article.title.toLowerCase().includes('network')) {
-                  return '/5g-network-zimbabwe.jpg'
-                } else {
-                  return article.imageUrl || '/placeholder.jpg'
-                }
+                if (article.imageUrl) return article.imageUrl
+                const defaults = ['/news01.jpg', '/news02.jpg']
+                const idx = Math.abs((article.id || article.title || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % defaults.length
+                return defaults[idx]
               }
 
               return (
@@ -417,6 +404,7 @@ export default function NewsPage() {
                       src={getNewsImage(article)}
                       alt={article.title}
                       className="w-full h-full object-cover"
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/news02.jpg' }}
                     />
                     <div className="absolute top-2 left-2">
                       <Badge className={`${getCategoryColor(article.category)} bg-white/90`}>

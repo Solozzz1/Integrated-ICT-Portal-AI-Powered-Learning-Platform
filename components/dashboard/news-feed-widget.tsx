@@ -165,15 +165,14 @@ export function NewsFeedWidget({ limit = 5, showFeatured = false, category }: Ne
                                 onClick={() => router.push(`/news/${item.slug || item.id}`)}
                             >
                                 <div className="flex items-start gap-3">
-                                    {item.imageUrl && (
-                                        <div className="w-16 h-16 flex-shrink-0 rounded overflow-hidden bg-gray-100">
-                                            <img
-                                                src={item.imageUrl}
-                                                alt={item.title}
-                                                className="w-full h-full object-cover"
-                                            />
-                                        </div>
-                                    )}
+                                    <div className="w-16 h-16 flex-shrink-0 rounded overflow-hidden bg-gray-100">
+                                        <img
+                                            src={item.imageUrl || (Number((item.id || '').replace(/\D/g, '')) % 2 === 0 ? '/news01.jpg' : '/news02.jpg')}
+                                            alt={item.title}
+                                            className="w-full h-full object-cover"
+                                            onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/news01.jpg' }}
+                                        />
+                                    </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-start gap-2 mb-1">
                                             <h4 className="font-medium text-sm line-clamp-2 group-hover:text-primary transition-colors">

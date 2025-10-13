@@ -180,10 +180,10 @@ export default function WebinarsPage() {
                             <Button variant="outline" onClick={() => router.push("/dashboard")}>
                                 ← Back to Dashboard
                             </Button>
-                            {(user.role === "admin" || user.role === "educator") && (
-                                <Button onClick={() => router.push("/webinars/manage")}>
+                            {(user.role === "ADMIN" || user.role === "EDUCATOR") && (
+                                <Button onClick={() => router.push("/admin/zoom")}>
                                     <Settings className="mr-2 h-4 w-4" />
-                                    Manage Webinars
+                                    Manage Meetings
                                 </Button>
                             )}
                         </div>

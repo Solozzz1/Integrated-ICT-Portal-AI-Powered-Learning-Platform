@@ -111,7 +111,7 @@ describe('/api/users', () => {
                     return {
                         name: 'New User',
                         email: 'new@example.com',
-                        password: 'password123',
+                        password: 'Password123',
                         role: 'STUDENT',
                     }
                 },

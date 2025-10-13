@@ -90,13 +90,13 @@ export async function POST(
             return NextResponse.json({ error: "Already a member of this study group" }, { status: 400 })
         }
 
-        // Add user to study group
-        await prisma.studyGroupMember.create({
-            data: {
-                studyGroupId,
-                userId: user.id,
-                role: "member"
-            }
+        // Add user to study group (idempotent)
+        await prisma.studyGroupMember.upsert({
+            where: {
+                studyGroupId_userId: { studyGroupId, userId: user.id }
+            },
+            update: {},
+            create: { studyGroupId, userId: user.id, role: "member" }
         })
 
         // Create notification for joining the group
@@ -108,7 +108,11 @@ export async function POST(
         )
 
         return NextResponse.json({ success: true })
-    } catch (error) {
+    } catch (error: any) {
+        // Handle race condition duplicate joins gracefully
+        if (error?.code === 'P2002') {
+            return NextResponse.json({ success: true })
+        }
         console.error("Error joining study group:", error)
         return NextResponse.json({ error: "Failed to join study group" }, { status: 500 })
     }

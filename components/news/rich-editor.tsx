@@ -15,7 +15,9 @@ interface RichEditorProps {
 export function RichEditor({ value, onChange, onImageUpload }: RichEditorProps) {
     const editor = useEditor({
         extensions: [
-            StarterKit,
+            StarterKit.configure({
+                link: false, // Disable the default link extension
+            }),
             Link.configure({ openOnClick: true, autolink: true, protocols: ["http", "https"] }),
             Image,
         ],
@@ -40,9 +42,21 @@ export function RichEditor({ value, onChange, onImageUpload }: RichEditorProps) 
 
     const triggerImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
-        if (!file || !onImageUpload) return
-        const url = (await onImageUpload(file)) as string | undefined
-        if (url) editor.chain().focus().setImage({ src: url }).run()
+        console.log('Image upload triggered:', file)
+        if (!file || !onImageUpload) {
+            console.log('No file or onImageUpload function')
+            return
+        }
+        try {
+            const url = (await onImageUpload(file)) as string | undefined
+            console.log('Image upload result:', url)
+            if (url) {
+                editor.chain().focus().setImage({ src: url }).run()
+                console.log('Image added to editor')
+            }
+        } catch (error) {
+            console.error('Image upload error:', error)
+        }
         e.currentTarget.value = ""
     }
 
@@ -65,7 +79,12 @@ export function RichEditor({ value, onChange, onImageUpload }: RichEditorProps) 
                 <Button type="button" variant="outline" size="sm" onClick={clearLink}>Unlink</Button>
                 <label className="inline-flex items-center">
                     <input type="file" accept="image/*" className="hidden" onChange={triggerImage} />
-                    <Button type="button" variant="outline" size="sm">Image</Button>
+                    <Button type="button" variant="outline" size="sm" className="bg-blue-50 hover:bg-blue-100 border-blue-200">
+                        <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Upload Image
+                    </Button>
                 </label>
             </div>
             <div className="border rounded min-h-[240px] p-3">

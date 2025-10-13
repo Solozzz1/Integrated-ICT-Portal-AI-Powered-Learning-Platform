@@ -289,15 +289,15 @@ export default function NewsManagement() {
     }
   }
 
-  const handleCreateArticle = () => {
+  const handleCreateArticle = async () => {
     setFormErrors({})
 
     const errors: { title?: string; content?: string; category?: string; tags?: string; imageUrl?: string } = {}
-    if (!formData.title.trim() || formData.title.trim().length < 5) {
-      errors.title = "Title must be at least 5 characters"
+    if (!formData.title.trim() || formData.title.trim().length < 3) {
+      errors.title = "Title must be at least 3 characters"
     }
-    if (!formData.content.trim() || formData.content.trim().length < 50) {
-      errors.content = "Content must be at least 50 characters"
+    if (!formData.content.trim() || formData.content.trim().length < 10) {
+      errors.content = "Content must be at least 10 characters"
     }
     if (!formData.category) {
       errors.category = "Please select a category"
@@ -310,29 +310,31 @@ export default function NewsManagement() {
       return
     }
 
-    const create = async () => {
+    try {
       const res = await fetch("/api/news", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: formData.title,
           content: formData.content,
+          excerpt: formData.excerpt,
           category: formData.category,
           tags: formData.tags.split(",").map(tag => tag.trim()).filter(Boolean),
-          imageUrl: formData.imageUrl,
+          imageUrl: formData.imageUrl || undefined,
           isPublished: false,
           featured: formData.featured,
-          seoTitle: formData.seoTitle,
-          seoDescription: formData.seoDescription,
+          seoTitle: formData.seoTitle || undefined,
+          seoDescription: formData.seoDescription || undefined,
         }),
       })
+
       if (res.ok) {
-        toast.success("Article created")
+        toast.success("Article created successfully")
         const { news } = await res.json()
         const newArticle: NewsArticle = {
           id: news.id,
           title: news.title,
-          excerpt: formData.excerpt,
+          excerpt: news.excerpt || formData.excerpt,
           content: news.content,
           category: news.category,
           author: user?.name || "Admin",
@@ -355,10 +357,14 @@ export default function NewsManagement() {
         setIsCreateDialogOpen(false)
         resetForm()
       } else {
-        toast.error("Failed to create article")
+        const errorData = await res.json()
+        toast.error(errorData.error || "Failed to create article")
+        console.error("News creation error:", errorData)
       }
+    } catch (error) {
+      console.error("Error creating article:", error)
+      toast.error("Failed to create article")
     }
-    create()
   }
 
   const handlePublishArticle = (articleId: string) => {
@@ -540,18 +546,37 @@ export default function NewsManagement() {
 
                   <div>
                     <Label>Article Content</Label>
+                    <p className="text-sm text-muted-foreground mb-2">
+                      Use the formatting toolbar to style your content. Click "Upload Image" to add images directly into your article.
+                    </p>
                     <div className="mt-2">
                       <RichEditor
                         value={formData.content}
                         onChange={(html) => setFormData((prev) => ({ ...prev, content: html }))}
                         onImageUpload={async (file) => {
-                          const form = new FormData();
-                          form.append('category', 'news');
-                          form.append('file', file);
-                          const res = await fetch('/api/uploads/upload', { method: 'POST', body: form });
-                          if (!res.ok) { toast.error('Image upload failed'); return; }
-                          const data = await res.json();
-                          return data.fileUrl as string;
+                          console.log('News form image upload triggered:', file);
+                          try {
+                            const form = new FormData();
+                            form.append('category', 'news');
+                            form.append('file', file);
+                            console.log('Uploading to /api/uploads/upload...');
+                            const res = await fetch('/api/uploads/upload', { method: 'POST', body: form });
+                            console.log('Upload response:', res.status, res.ok);
+                            if (!res.ok) {
+                              const errorData = await res.json();
+                              console.error('Upload error response:', errorData);
+                              toast.error(errorData.error || 'Image upload failed');
+                              return;
+                            }
+                            const data = await res.json();
+                            console.log('Upload success:', data);
+                            toast.success('Image uploaded successfully');
+                            return data.fileUrl as string;
+                          } catch (error) {
+                            console.error('Image upload error:', error);
+                            toast.error('Failed to upload image');
+                            return;
+                          }
                         }}
                       />
                     </div>
@@ -584,13 +609,63 @@ export default function NewsManagement() {
                     </div>
 
                     <div>
-                      <Label htmlFor="imageUrl">Featured Image URL</Label>
-                      <Input
-                        id="imageUrl"
-                        value={formData.imageUrl}
-                        onChange={(e) => setFormData((prev) => ({ ...prev, imageUrl: e.target.value }))}
-                        placeholder="https://example.com/image.jpg"
-                      />
+                      <Label htmlFor="imageUrl">Featured Image</Label>
+                      <div className="space-y-2">
+                        <Input
+                          id="imageUrl"
+                          value={formData.imageUrl}
+                          onChange={(e) => setFormData((prev) => ({ ...prev, imageUrl: e.target.value }))}
+                          placeholder="https://example.com/image.jpg or upload a file"
+                        />
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+
+                              try {
+                                const form = new FormData();
+                                form.append('category', 'news');
+                                form.append('file', file);
+                                const res = await fetch('/api/uploads/upload', { method: 'POST', body: form });
+                                if (!res.ok) {
+                                  const errorData = await res.json();
+                                  toast.error(errorData.error || 'Image upload failed');
+                                  return;
+                                }
+                                const data = await res.json();
+                                setFormData((prev) => ({ ...prev, imageUrl: data.fileUrl }));
+                                toast.success('Featured image uploaded successfully');
+                              } catch (error) {
+                                console.error('Image upload error:', error);
+                                toast.error('Failed to upload image');
+                              }
+                            }}
+                            className="hidden"
+                            id="featured-image-upload"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => document.getElementById('featured-image-upload')?.click()}
+                          >
+                            <ImageIcon className="h-4 w-4 mr-2" />
+                            Upload Image
+                          </Button>
+                        </div>
+                        {formData.imageUrl && (
+                          <div className="mt-2">
+                            <img
+                              src={formData.imageUrl}
+                              alt="Featured image preview"
+                              className="w-32 h-20 object-cover rounded border"
+                            />
+                          </div>
+                        )}
+                      </div>
                       {formErrors.imageUrl && <p className="text-xs text-red-600 mt-1">{formErrors.imageUrl}</p>}
                     </div>
                   </div>

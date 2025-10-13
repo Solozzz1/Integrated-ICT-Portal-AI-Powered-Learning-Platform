@@ -3,6 +3,7 @@ import { z } from "zod"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { NotificationService } from "@/lib/notifications"
 
 function sanitize(html: string): string {
     let out = html.replace(/<\/(script|style)>/gi, '')
@@ -85,7 +86,7 @@ export async function POST(request: Request) {
             .min(2, "Category must be at least 2 characters")
             .max(50, "Category is too long"),
         tags: z.array(z.string().max(30, "Tag is too long")).max(10, "Maximum 10 tags allowed").optional(),
-        imageUrl: z.string().url("Invalid image URL").max(500, "URL is too long").optional(),
+        imageUrl: z.string().max(500, "URL is too long").optional(), // Now accepts both URLs and file paths
         isPublished: z.boolean().optional(),
         featured: z.boolean().optional(),
         seoTitle: z.string().max(60, "SEO title is too long (max 60 characters)").optional(),
@@ -121,6 +122,21 @@ export async function POST(request: Request) {
             publishedAt: isPublished ? new Date() : null
         },
     })
+
+    // Send email notifications if published immediately
+    if (isPublished) {
+        try {
+            const { NotificationServiceEnhanced } = await import("@/lib/notifications-enhanced")
+            await NotificationServiceEnhanced.broadcastNewNews(
+                created.title,
+                created.excerpt || "",
+                created.slug
+            )
+        } catch (emailError) {
+            console.error("Error sending news email notifications:", emailError)
+        }
+    }
+
     return NextResponse.json({ news: created })
 }
 
@@ -137,6 +153,17 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
     }
     const { id, action } = parsed.data
+
+    // Get the news post first to get the title
+    const newsPost = await prisma.newsPost.findUnique({
+        where: { id },
+        select: { title: true, isPublished: true }
+    })
+
+    if (!newsPost) {
+        return NextResponse.json({ error: "News post not found" }, { status: 404 })
+    }
+
     const updated = await prisma.newsPost.update({
         where: { id },
         data: {
@@ -144,6 +171,35 @@ export async function PATCH(request: Request) {
             publishedAt: action === "publish" ? new Date() : null
         },
     })
+
+    // Send notifications when news is published
+    if (action === "publish" && !newsPost.isPublished) {
+        try {
+            await NotificationService.broadcastNewsNotification(newsPost.title, "published", id)
+
+            // Also send email notifications
+            try {
+                const { NotificationServiceEnhanced } = await import("@/lib/notifications-enhanced")
+                const newsWithSlug = await prisma.newsPost.findUnique({
+                    where: { id },
+                    select: { title: true, excerpt: true, slug: true }
+                })
+                if (newsWithSlug) {
+                    await NotificationServiceEnhanced.broadcastNewNews(
+                        newsWithSlug.title,
+                        newsWithSlug.excerpt || "",
+                        newsWithSlug.slug
+                    )
+                }
+            } catch (emailError) {
+                console.error("Error sending news email notifications:", emailError)
+            }
+        } catch (error) {
+            console.error("Error sending news notifications:", error)
+            // Don't fail the request if notifications fail
+        }
+    }
+
     return NextResponse.json({ news: updated })
 }
 

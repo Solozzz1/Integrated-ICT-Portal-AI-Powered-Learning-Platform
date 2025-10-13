@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { BookOpen, Clock, Download, Filter, Play, Search, Star, Users, Video, FileText, Code } from "lucide-react"
+import { BookOpen, Clock, Download, Filter, Play, Search, Star, Users, Video, FileText, Code, Heart, Bookmark, Share2 } from "lucide-react"
 import Hero from "@/components/hero"
+import { toast } from "sonner"
 
 interface LearningResource {
   id: string
@@ -24,6 +25,8 @@ interface LearningResource {
   enrollments?: number
   tags?: string[]
   thumbnail?: string
+  fileUrl?: string
+  downloads?: number
 }
 
 const mockResources: LearningResource[] = [
@@ -116,12 +119,42 @@ export default function LearningResourcesPage() {
   const [allResources, setAllResources] = useState<LearningResource[]>(mockResources)
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(9)
+  const [loading, setLoading] = useState(true)
+  const [likedResources, setLikedResources] = useState<Set<string>>(new Set())
+  const [bookmarkedResources, setBookmarkedResources] = useState<Set<string>>(new Set())
+
+  // Allow all users to access resources (students, educators, admin)
+  // No authentication redirect needed
 
   useEffect(() => {
-    if (!isLoading && !user) {
-      router.push("/login")
+    loadResources()
+  }, [])
+
+  const loadResources = async () => {
+    try {
+      setLoading(true)
+      const res = await fetch('/api/resources?status=published')
+      if (res.ok) {
+        const data = await res.json()
+        const mapped = data.resources.map((r: any) => ({
+          id: r.id,
+          title: r.title,
+          description: r.description,
+          category: r.category,
+          type: r.fileType?.includes('video') ? 'video' : r.fileType?.includes('pdf') ? 'document' : 'document',
+          tags: r.tags || [],
+          thumbnail: r.fileType?.startsWith('image') ? r.fileUrl : '/placeholder.jpg',
+          fileUrl: r.fileUrl,
+          downloads: r.downloads || 0
+        }))
+        setAllResources(mapped)
+      }
+    } catch (error) {
+      console.error('Failed to load resources:', error)
+    } finally {
+      setLoading(false)
     }
-  }, [user, isLoading, router])
+  }
 
   useEffect(() => {
     const load = async () => {
@@ -139,6 +172,8 @@ export default function LearningResourcesPage() {
             duration: r.duration || undefined,
             tags: r.tags || [],
             thumbnail: "/placeholder.jpg",
+            fileUrl: r.fileUrl,
+            downloads: r.downloads || 0
           }))
           setAllResources(mapped)
           setFilteredResources(mapped)
@@ -191,12 +226,12 @@ export default function LearningResourcesPage() {
     window.history.replaceState(null, '', url)
   }, [searchTerm, selectedCategory, page, pageSize])
 
-  if (isLoading || !user) {
+  if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-          <p>Loading...</p>
+          <p>Loading resources...</p>
         </div>
       </div>
     )
@@ -229,6 +264,90 @@ export default function LearningResourcesPage() {
         return "bg-red-100 text-red-800"
       default:
         return "bg-gray-100 text-gray-800"
+    }
+  }
+
+  const handleLike = async (resourceId: string) => {
+    if (!user) {
+      toast.error("Please log in to like resources")
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/resources/${resourceId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "like" }),
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        const newLikedResources = new Set(likedResources)
+        if (data.liked) {
+          newLikedResources.add(resourceId)
+          toast.success("Resource liked!")
+        } else {
+          newLikedResources.delete(resourceId)
+          toast.success("Like removed")
+        }
+        setLikedResources(newLikedResources)
+      }
+    } catch (error) {
+      console.error("Error liking resource:", error)
+      toast.error("Failed to like resource")
+    }
+  }
+
+  const handleBookmark = async (resourceId: string) => {
+    if (!user) {
+      toast.error("Please log in to bookmark resources")
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/resources/${resourceId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "connect", connectionType: "bookmark" }),
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        const newBookmarkedResources = new Set(bookmarkedResources)
+        if (data.connected) {
+          newBookmarkedResources.add(resourceId)
+          toast.success("Resource bookmarked!")
+        } else {
+          newBookmarkedResources.delete(resourceId)
+          toast.success("Bookmark removed")
+        }
+        setBookmarkedResources(newBookmarkedResources)
+      }
+    } catch (error) {
+      console.error("Error bookmarking resource:", error)
+      toast.error("Failed to bookmark resource")
+    }
+  }
+
+  const handleShare = async (resource: LearningResource) => {
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: resource.title,
+          text: resource.description || "",
+          url: window.location.origin + `/resources/${resource.id}`,
+        })
+      } catch (error) {
+        console.log("Share cancelled or failed")
+      }
+    } else {
+      // Fallback to clipboard
+      try {
+        await navigator.clipboard.writeText(window.location.origin + `/resources/${resource.id}`)
+        toast.success("Link copied to clipboard!")
+      } catch (error) {
+        toast.error("Failed to copy link")
+      }
     }
   }
 
@@ -355,24 +474,76 @@ export default function LearningResourcesPage() {
 
                   <div className="flex gap-2">
                     <Button className="flex-1" onClick={() => router.push(`/resources/${resource.id}`)}>
-                      <Play className="mr-2 h-4 w-4" />
-                      Start Learning
+                      {resource.type === 'video' ? (
+                        <><Play className="mr-2 h-4 w-4" /> Watch Now</>
+                      ) : (
+                        <><BookOpen className="mr-2 h-4 w-4" /> View Resource</>
+                      )}
                     </Button>
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={async () => {
                         try {
+                          console.log('Downloading resource:', resource.id, resource.fileUrl)
+                          // Track download
                           await fetch(`/api/resources/${resource.id}`, {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({ action: "download" }),
                           })
-                        } catch { }
+                          // Download file
+                          if (resource.fileUrl) {
+                            window.open(resource.fileUrl, '_blank')
+                            toast.success("Download started! Check your downloads folder.")
+                          } else {
+                            toast.error("No file available for download")
+                          }
+                        } catch (err) {
+                          console.error('Download failed:', err)
+                          toast.error("Failed to download resource")
+                        }
                       }}
+                      title="Download this resource (PDFs, videos, images, documents)"
                     >
                       <Download className="h-4 w-4" />
                     </Button>
+                  </div>
+
+                  {/* Like, Bookmark, Share Actions */}
+                  <div className="flex items-center justify-between pt-3 border-t">
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleLike(resource.id)}
+                        className={likedResources.has(resource.id) ? "text-red-500" : "text-gray-500"}
+                        title={likedResources.has(resource.id) ? "Unlike" : "Like this resource"}
+                      >
+                        <Heart className={`h-4 w-4 ${likedResources.has(resource.id) ? "fill-current" : ""}`} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleBookmark(resource.id)}
+                        className={bookmarkedResources.has(resource.id) ? "text-blue-500" : "text-gray-500"}
+                        title={bookmarkedResources.has(resource.id) ? "Remove bookmark" : "Bookmark this resource"}
+                      >
+                        <Bookmark className={`h-4 w-4 ${bookmarkedResources.has(resource.id) ? "fill-current" : ""}`} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleShare(resource)}
+                        className="text-gray-500"
+                        title="Share this resource"
+                      >
+                        <Share2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {resource.enrollments || 0} enrolled
+                    </div>
                   </div>
                 </CardContent>
               </Card>

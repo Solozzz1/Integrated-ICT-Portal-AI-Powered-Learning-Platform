@@ -237,4 +237,100 @@ export class NotificationService {
             data: { postId, action }
         })
     }
+
+    // Create news notifications
+    static async createNewsNotification(userId: string, newsTitle: string, action: string, newsId?: string) {
+        const messages = {
+            published: `New article "${newsTitle}" has been published! Check it out for the latest updates.`,
+            updated: `The article "${newsTitle}" has been updated with new information.`,
+            featured: `The article "${newsTitle}" is now featured on the portal. Don't miss it!`
+        }
+
+        return await this.createNotification({
+            userId,
+            title: `News ${action.charAt(0).toUpperCase() + action.slice(1)}`,
+            message: messages[action as keyof typeof messages] || `Update for "${newsTitle}"`,
+            type: "system",
+            actionUrl: newsId ? `/news/${newsId}` : "/news",
+            data: { newsId, action }
+        })
+    }
+
+    // Broadcast news notification to all users
+    static async broadcastNewsNotification(newsTitle: string, action: string, newsId?: string) {
+        try {
+            // Get all active users
+            const users = await prisma.user.findMany({
+                where: { isActive: true },
+                select: { id: true }
+            })
+
+            // Create notifications for all users
+            const notifications = users.map(user => ({
+                userId: user.id,
+                title: `News ${action.charAt(0).toUpperCase() + action.slice(1)}`,
+                message: action === 'published'
+                    ? `New article "${newsTitle}" has been published! Check it out for the latest updates.`
+                    : `The article "${newsTitle}" has been updated with new information.`,
+                type: "system" as const,
+                actionUrl: newsId ? `/news/${newsId}` : "/news",
+                data: { newsId, action }
+            }))
+
+            // Create all notifications
+            await Promise.all(notifications.map(notification => this.createNotification(notification)))
+        } catch (error) {
+            console.error("Error broadcasting news notification:", error)
+            throw error
+        }
+    }
+
+    // Create meeting notifications
+    static async createMeetingNotification(userId: string, meetingTopic: string, action: string, meetingId?: string, scheduledFor?: Date) {
+        const messages = {
+            scheduled: `Meeting "${meetingTopic}" has been scheduled${scheduledFor ? ` for ${scheduledFor.toLocaleDateString()}` : ''}.`,
+            reminder: `Reminder: Meeting "${meetingTopic}" starts soon! Don't forget to join.`,
+            started: `Meeting "${meetingTopic}" has started. Join now!`,
+            cancelled: `Meeting "${meetingTopic}" has been cancelled.`,
+            updated: `Meeting "${meetingTopic}" has been updated. Check the new details.`
+        }
+
+        return await this.createNotification({
+            userId,
+            title: `Meeting ${action.charAt(0).toUpperCase() + action.slice(1)}`,
+            message: messages[action as keyof typeof messages] || `Update for "${meetingTopic}"`,
+            type: "system",
+            actionUrl: "/meetings",
+            data: { meetingId, action, scheduledFor }
+        })
+    }
+
+    // Broadcast meeting notification to all users
+    static async broadcastMeetingNotification(meetingTopic: string, action: string, meetingId?: string, scheduledFor?: Date) {
+        try {
+            // Get all active users
+            const users = await prisma.user.findMany({
+                where: { isActive: true },
+                select: { id: true }
+            })
+
+            // Create notifications for all users
+            const notifications = users.map(user => ({
+                userId: user.id,
+                title: `Meeting ${action.charAt(0).toUpperCase() + action.slice(1)}`,
+                message: action === 'scheduled'
+                    ? `New meeting "${meetingTopic}" has been scheduled${scheduledFor ? ` for ${scheduledFor.toLocaleDateString()}` : ''}. Join to learn and collaborate!`
+                    : `Meeting "${meetingTopic}" update: ${action}`,
+                type: "system" as const,
+                actionUrl: "/meetings",
+                data: { meetingId, action, scheduledFor }
+            }))
+
+            // Create all notifications
+            await Promise.all(notifications.map(notification => this.createNotification(notification)))
+        } catch (error) {
+            console.error("Error broadcasting meeting notification:", error)
+            throw error
+        }
+    }
 }
